@@ -351,7 +351,12 @@ def check(staged=False, root=None):
 
     for number in ids.keys() - {"1"}:
         parent = number.rpartition(".")[0]
-        if frozenset((number, parent)) not in edges:
+        if parent not in ids:
+            errors.append(
+                f"{ids[number]}:1: missing parent note for {number} (expected '{parent} <Title>.md'); "
+                f"create '{parent} <Title>.md' or renumber {ids[number]}"
+            )
+        elif frozenset((number, parent)) not in edges:
             parent_stem = Path(ids[parent]).stem
             errors.append(
                 f"{ids[number]}:1: missing parent link with {parent!r}; "
