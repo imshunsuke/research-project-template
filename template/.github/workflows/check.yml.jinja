@@ -1,0 +1,41 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python {{ python_min_version }}
+        run: uv python install {{ python_min_version }}
+
+      - name: Install project and check dependencies
+        run: |
+          uv venv --allow-existing --python {{ python_min_version }} .venv
+          uv pip install --python .venv/bin/python -r tools/lint/ci-requirements.txt
+
+      - name: Run repository checks and tests
+        run: |
+          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_markdown_approval.py
+          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_directories.py
+          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_architecture.py
+          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_visual_sources.py --all
+          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_note_tree.py
+          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/comment-requirements.txt python tools/lint/check_comments.py
+          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_graph.py --repository
+          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python -m unittest discover -s tests

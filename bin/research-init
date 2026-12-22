@@ -57,9 +57,10 @@ def initialize_git_repo(dest):
             subprocess.run(["git", "init"], cwd=dest, check=True)
     subprocess.run(["git", "config", "--local", "core.hooksPath", ".githooks"], cwd=dest, check=True)
 
-    hook = dest / ".githooks/pre-commit"
-    if hook.is_file():
-        hook.chmod(hook.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    for rel_path in (".githooks/pre-commit", "scripts/setup.sh"):
+        executable = dest / rel_path
+        if executable.is_file():
+            executable.chmod(executable.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
     if not git_has_commits(dest):
         subprocess.run(["git", "add", "-A"], cwd=dest, check=True)

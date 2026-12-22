@@ -4,7 +4,7 @@
 
 Maintainer: {{ author_name }}
 
-## Setup
+## Local Setup
 
 Enable the repository commit hooks and run the full check suite:
 
@@ -12,6 +12,41 @@ Enable the repository commit hooks and run the full check suite:
 make hooks
 make check
 ```
+
+## Cloud Workspace First-Run Bootstrap
+
+In a fresh cloud workspace, run the idempotent bootstrap script from the repository root:
+
+```sh
+./scripts/setup.sh
+```
+
+[scripts/setup.sh](scripts/setup.sh) checks or installs `uv`, ensures Python `{{ python_min_version }}`, creates or updates `.venv` with `tools/lint/ci-requirements.txt`, configures local Git hooks, and runs `make check`. It is safe to re-run and stores no credentials, datasets, model weights, or machine-specific paths.
+
+## Continuous Integration
+
+- GitHub Actions ([.github/workflows/check.yml](.github/workflows/check.yml)): runs on `push` and `pull_request` using Python `{{ python_min_version }}` and `uv` to execute repository lint checks and `unittest`.
+- GitLab CI ([.gitlab-ci.yml](.gitlab-ci.yml)): retained for `merge_request_event` pipelines.
+
+## Updating from the Template
+
+From a clean Git working tree, pull template guardrail updates with Copier:
+
+```sh
+uvx copier update --defaults
+```
+
+Copier performs a 3-way merge using `.copier-answers.yml` so local files such as `configs/*.yaml` and `research/notes/*.md` are preserved.
+
+## What Does Not Go Into Git
+
+Keep the following out of Git commits:
+
+- `.venv/`, build artifacts, and tool caches (`__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`)
+- `.obsidian/` local workspace files (shared settings belong in `obsidian.yaml`)
+- Credentials, tokens, and `.env` files
+- Large datasets, model checkpoints/weights, and tracking runs (`mlruns/`, `mlartifacts/`)
+- OS files such as `.DS_Store`
 
 ## Project Layout
 
@@ -21,8 +56,11 @@ make check
 - [experiments/1.2 Experiments.md](experiments/1.2%20Experiments.md): experiment index
 - [publications/papers/1.3 Papers.md](publications/papers/1.3%20Papers.md): paper index
 - [research/literature/README.md](research/literature/README.md): centralized literature index
+- [scripts/setup.sh](scripts/setup.sh): cloud workspace bootstrap script
+- [.github/workflows/check.yml](.github/workflows/check.yml): GitHub Actions verification workflow
+- [.gitlab-ci.yml](.gitlab-ci.yml): GitLab CI merge request pipeline
 - `configs/`: YAML experiment configurations
-- `scripts/`: PEP 723 experiment entry points using `run_from_config`
+- `scripts/`: PEP 723 experiment entry points using `run_from_config` (and `setup.sh` bootstrap)
 - `src/{{ package_name }}/`: core project Python package
 - `utils/`: shared low-level utilities
 - `tools/lint/`: repository-wide static checks

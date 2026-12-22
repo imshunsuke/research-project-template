@@ -23,7 +23,8 @@ LAYERS = {
     "scripts": {PACKAGE_NAME, "utils", "tools"},
     "tests": {PACKAGE_NAME, "utils", "tools", "tests"},
 }
-NON_PYTHON_DIRS = {"research", "publications", ".githooks", "configs", "datasets", "experiments"}
+NON_PYTHON_DIRS = {"research", "publications", ".githooks", ".github", "configs", "datasets", "experiments"}
+ALLOWED_NON_PYTHON_FILES = {Path("scripts/setup.sh")}
 
 
 def sources(staged, root=None):
@@ -39,7 +40,7 @@ def sources(staged, root=None):
         if path.name == ".gitkeep":
             continue
         if path.suffix != ".py":
-            if path.parts[0] not in {"utils", "scripts", "src"}:
+            if path.parts[0] not in {"utils", "scripts", "src"} or path in ALLOWED_NON_PYTHON_FILES:
                 continue
             if staged or (repo_root / path).exists():
                 raise ValueError(

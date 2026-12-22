@@ -96,6 +96,18 @@ class ArchitectureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "untracked.py"):
                 architecture.validate(architecture.sources(False, root=root))
 
+    def test_allows_setup_script_but_rejects_other_non_python_in_scripts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "scripts").mkdir()
+            (root / "scripts/setup.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+            self.assertEqual(architecture.validate(architecture.sources(False, root=root)), 0)
+
+            (root / "scripts/config.yaml").write_text("seed: 1\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"scripts/config\.yaml:1: keep source packages Python-only"):
+                architecture.validate(architecture.sources(False, root=root))
+
     def test_load_config_validates_name_and_mapping(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

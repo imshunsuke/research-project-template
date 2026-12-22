@@ -1,0 +1,228 @@
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+import unittest
+
+import yaml
+
+from tools.lint.check_comments import comment_lines
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SETUP_SCRIPT = ROOT / "scripts/setup.sh"
+GITHUB_WORKFLOW = ROOT / ".github/workflows/check.yml"
+GITLAB_CI = ROOT / ".gitlab-ci.yml"
+EXPECTED_PYTHON = "{{ python_min_version }}"
+
+
+class SetupAndCITests(unittest.TestCase):
+    def _create_isolated_repo(self, temp_dir):
+        repo = Path(temp_dir) / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        (repo / ".githooks").mkdir()
+        (repo / ".githooks/pre-commit").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (repo / "scripts").mkdir()
+        dest = repo / "scripts/setup.sh"
+        shutil.copy2(SETUP_SCRIPT, dest)
+        (repo / "tools/lint").mkdir(parents=True)
+        (repo / "tools/lint/ci-requirements.txt").write_text("PyYAML==6.0.3\n", encoding="utf-8")
+        return repo, dest
+
+    def _link_minimal_tools(self, bin_dir, names):
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            resolved = shutil.which(name)
+            if resolved is None:
+                self.skipTest(f"required test binary {name!r} not found")
+            target = bin_dir / name
+            if not target.exists():
+                target.symlink_to(resolved)
+
+    def test_setup_script_exists_is_executable_and_has_valid_shell_syntax(self):
+        self.assertTrue(SETUP_SCRIPT.is_file())
+        mode = SETUP_SCRIPT.stat().st_mode
+        self.assertTrue(mode & stat.S_IXUSR)
+
+        bash = shutil.which("bash")
+        self.assertIsNotNone(bash)
+        syntax = subprocess.run([bash, "-n", str(SETUP_SCRIPT)], capture_output=True, text=True)
+        self.assertEqual(syntax.returncode, 0, msg=syntax.stderr)
+
+        shellcheck = shutil.which("shellcheck")
+        if shellcheck is not None:
+            lint = subprocess.run([shellcheck, str(SETUP_SCRIPT)], capture_output=True, text=True)
+            self.assertEqual(lint.returncode, 0, msg=lint.stdout + lint.stderr)
+
+        self.assertEqual(list(comment_lines(Path("scripts/setup.sh"), SETUP_SCRIPT.read_bytes())), [])
+
+    def test_setup_script_contains_no_local_paths_secrets_or_datasets(self):
+        content = SETUP_SCRIPT.read_text(encoding="utf-8")
+        self.assertIn(f'python_version="{EXPECTED_PYTHON}"', content)
+        for forbidden in (
+            "/Users/",
+            "/home/",
+            "decision-for-control",
+            "TOKEN",
+            "SECRET",
+            "PASSWORD",
+            ".safetensors",
+            ".ckpt",
+        ):
+            self.assertNotIn(forbidden, content)
+
+    def test_setup_script_help_and_error_paths(self):
+        help_res = subprocess.run([str(SETUP_SCRIPT), "--help"], capture_output=True, text=True)
+        self.assertEqual(help_res.returncode, 0)
+        self.assertIn("Usage: scripts/setup.sh", help_res.stdout)
+
+        bad_arg = subprocess.run([str(SETUP_SCRIPT), "--unknown-flag"], capture_output=True, text=True)
+        self.assertNotEqual(bad_arg.returncode, 0)
+        self.assertIn("unexpected argument", bad_arg.stderr)
+
+        with tempfile.TemporaryDirectory() as temp:
+            non_git = Path(temp) / "scripts/setup.sh"
+            non_git.parent.mkdir(parents=True)
+            shutil.copy2(SETUP_SCRIPT, non_git)
+            res = subprocess.run([str(non_git)], capture_output=True, text=True)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("Git repository worktree", res.stderr)
+
+            repo, repo_setup = self._create_isolated_repo(temp)
+            fake_home = Path(temp) / "home"
+            fake_home.mkdir()
+            clean_bin = Path(temp) / "clean_bin"
+            self._link_minimal_tools(clean_bin, ("bash", "git", "make", "dirname", "chmod"))
+            env = {
+                "PATH": str(clean_bin),
+                "HOME": str(fake_home),
+            }
+            missing_uv = subprocess.run([str(repo_setup)], cwd=repo, env=env, capture_output=True, text=True)
+            self.assertNotEqual(missing_uv.returncode, 0)
+            self.assertIn("uv is not installed", missing_uv.stderr)
+
+    def test_setup_script_is_idempotent_with_stubbed_uv_and_make(self):
+        with tempfile.TemporaryDirectory() as temp:
+            repo, repo_setup = self._create_isolated_repo(temp)
+            fake_home = Path(temp) / "home"
+            fake_home.mkdir()
+            fake_bin = Path(temp) / "bin"
+            self._link_minimal_tools(fake_bin, ("bash", "git", "dirname", "chmod", "mkdir"))
+
+            uv_log = Path(temp) / "uv.log"
+            make_log = Path(temp) / "make.log"
+
+            stub_uv = fake_bin / "uv"
+            stub_uv.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$*\" >> \"$STUB_UV_LOG\"\n"
+                "case \"${1:-}\" in\n"
+                "  --version) printf 'uv 0.0.0-test\\n' ;;\n"
+                "  python) exit 0 ;;\n"
+                "  venv)\n"
+                "    mkdir -p .venv/bin\n"
+                "    printf '#!/bin/sh\\nexit 0\\n' > .venv/bin/python\n"
+                "    chmod +x .venv/bin/python\n"
+                "    ;;\n"
+                "  pip) exit 0 ;;\n"
+                "esac\n",
+                encoding="utf-8",
+            )
+            stub_uv.chmod(0o755)
+
+            stub_make = fake_bin / "make"
+            stub_make.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$*\" >> \"$STUB_MAKE_LOG\"\n"
+                "if [ \"${1:-}\" = hooks ]; then\n"
+                "  git config --local core.hooksPath .githooks\n"
+                "fi\n",
+                encoding="utf-8",
+            )
+            stub_make.chmod(0o755)
+
+            env = {
+                "PATH": str(fake_bin),
+                "HOME": str(fake_home),
+                "STUB_UV_LOG": str(uv_log),
+                "STUB_MAKE_LOG": str(make_log),
+            }
+
+            first = subprocess.run([str(repo_setup)], cwd=repo, env=env, capture_output=True, text=True)
+            self.assertEqual(first.returncode, 0, msg=first.stdout + first.stderr)
+            second = subprocess.run([str(repo_setup)], cwd=repo, env=env, capture_output=True, text=True)
+            self.assertEqual(second.returncode, 0, msg=second.stdout + second.stderr)
+
+            hooks_path = subprocess.check_output(
+                ["git", "config", "--local", "--get", "core.hooksPath"],
+                cwd=repo,
+                text=True,
+            ).strip()
+            self.assertEqual(hooks_path, ".githooks")
+            self.assertEqual(
+                make_log.read_text(encoding="utf-8").splitlines(),
+                ["hooks", "check", "hooks", "check"],
+            )
+            uv_calls = uv_log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(uv_calls.count(f"venv --allow-existing --python {EXPECTED_PYTHON} .venv"), 2)
+            self.assertEqual(
+                uv_calls.count("pip install --python .venv/bin/python -r tools/lint/ci-requirements.txt"),
+                2,
+            )
+
+    def test_github_workflow_and_gitlab_ci_match_generic_checks(self):
+        self.assertTrue(GITHUB_WORKFLOW.is_file())
+        self.assertTrue(GITLAB_CI.is_file())
+
+        workflow_text = GITHUB_WORKFLOW.read_text(encoding="utf-8")
+        workflow = yaml.safe_load(workflow_text)
+        self.assertIsInstance(workflow, dict)
+
+        triggers = workflow.get("on") or workflow.get(True)
+        self.assertIsInstance(triggers, dict)
+        self.assertIn("push", triggers)
+        self.assertIn("pull_request", triggers)
+
+        jobs = workflow.get("jobs", {})
+        self.assertIn("check", jobs)
+        steps = jobs["check"].get("steps", [])
+        uses = [step.get("uses", "") for step in steps if "uses" in step]
+        self.assertTrue(any(item.startswith("actions/checkout@") for item in uses))
+        self.assertTrue(any(item.startswith("astral-sh/setup-uv@") for item in uses))
+
+        run_block = "\n".join(step.get("run", "") for step in steps if "run" in step)
+        self.assertIn(EXPECTED_PYTHON, run_block)
+        for required_check in (
+            "check_markdown_approval.py",
+            "check_directories.py",
+            "check_architecture.py",
+            "check_visual_sources.py",
+            "check_note_tree.py",
+            "check_comments.py",
+            "check_graph.py --repository",
+            "unittest discover -s tests",
+        ):
+            self.assertIn(required_check, run_block)
+
+        for forbidden_wdm_check in (
+            "check_benchmark",
+            "check_dataset",
+            "check_models",
+            "check_lfs_changes",
+            "check_experiment_configs",
+            "check_table_vocab",
+            "check_skill_copies",
+        ):
+            self.assertNotIn(forbidden_wdm_check, workflow_text)
+            self.assertFalse(re.search(forbidden_wdm_check, GITLAB_CI.read_text(encoding="utf-8")))
+
+        gitlab = yaml.safe_load(GITLAB_CI.read_text(encoding="utf-8"))
+        self.assertIn("repository-lint", gitlab)
+
+
+if __name__ == "__main__":
+    unittest.main()

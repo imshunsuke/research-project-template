@@ -21,7 +21,7 @@ make check
 - `utils/`: shared helper utilities with no dependency on `{{ package_name }}`, `tools`, `scripts`, or `tests`.
 - `src/{{ package_name }}/`: core research library code; may import `utils` only.
 - `tools/`: standalone CLI tools and repository linters under `tools/lint/`.
-- `scripts/`: experiment entry points declaring PEP 723 metadata and calling `run_from_config` from `{{ package_name }}.config`.
+- `scripts/`: experiment entry points declaring PEP 723 metadata and calling `run_from_config` from `{{ package_name }}.config`, plus `scripts/setup.sh` for workspace bootstrap.
 - `configs/`: named YAML experiment configurations.
 - `datasets/`, `experiments/`, `publications/`, `research/`: research records, figures, papers, and notes.
 

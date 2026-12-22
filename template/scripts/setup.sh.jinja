@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+die() {
+    printf 'Error: %s\n' "$1" >&2
+    exit 1
+}
+
+need_cmd() {
+    command -v "$1" >/dev/null 2>&1 || die "required command '$1' was not found on PATH; install '$1' and re-run scripts/setup.sh"
+}
+
+ensure_uv() {
+    export PATH="${HOME}/.local/bin:${HOME}/.cargo/bin:${PATH}"
+    if command -v uv >/dev/null 2>&1; then
+        printf 'Using uv: %s\n' "$(uv --version)"
+        return 0
+    fi
+    printf 'Installing uv...\n'
+    if command -v curl >/dev/null 2>&1; then
+        curl -LsSf https://astral.sh/uv/install.sh | sh || die "failed to install uv via curl; install uv manually from https://docs.astral.sh/uv/"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO- https://astral.sh/uv/install.sh | sh || die "failed to install uv via wget; install uv manually from https://docs.astral.sh/uv/"
+    else
+        die "uv is not installed and neither curl nor wget was found; install uv from https://docs.astral.sh/uv/ and re-run scripts/setup.sh"
+    fi
+    export PATH="${HOME}/.local/bin:${HOME}/.cargo/bin:${PATH}"
+    command -v uv >/dev/null 2>&1 || die "uv installation finished but 'uv' is still not on PATH (checked ${HOME}/.local/bin and ${HOME}/.cargo/bin)"
+    printf 'Installed uv: %s\n' "$(uv --version)"
+}
+
+main() {
+    local script_dir repo_root python_version
+    python_version="{{ python_min_version }}"
+
+    case "${1:-}" in
+        "")
+            ;;
+        -h|--help)
+            printf 'Usage: scripts/setup.sh\n\nBootstrap uv, Python %s, project dependencies, Git hooks, and make check.\n' "${python_version}"
+            exit 0
+            ;;
+        *)
+            die "unexpected argument '$1'; run 'scripts/setup.sh --help' for usage"
+            ;;
+    esac
+
+    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    repo_root="$(cd "${script_dir}/.." && pwd)"
+    cd "${repo_root}"
+
+    need_cmd git
+    need_cmd make
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "${repo_root} is not inside a Git repository worktree; run 'git init' first"
+
+    ensure_uv
+
+    if ! uv python find "${python_version}" >/dev/null 2>&1; then
+        uv python install "${python_version}" || die "failed to install Python ${python_version} with uv"
+    fi
+
+    if [ -f uv.lock ]; then
+        uv sync --frozen --python "${python_version}" || die "uv sync failed while installing locked dependencies"
+    else
+        uv venv --allow-existing --python "${python_version}" .venv || die "failed to create .venv for Python ${python_version}"
+    fi
+    [ -x .venv/bin/python ] || die "expected virtual environment Python at ${repo_root}/.venv/bin/python"
+    uv pip install --python .venv/bin/python -r tools/lint/ci-requirements.txt || die "failed to install project and check dependencies from tools/lint/ci-requirements.txt"
+
+    make hooks || die "failed to configure Git hooks with 'make hooks'"
+    if [ -f .githooks/pre-commit ]; then
+        chmod +x .githooks/pre-commit
+    fi
+
+    make check || die "repository checks failed; inspect the output above"
+    printf 'Setup complete. Virtual environment ready at %s/.venv\n' "${repo_root}"
+}
+
+main "$@"

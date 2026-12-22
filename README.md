@@ -39,7 +39,25 @@ Generated projects store template provenance in `.copier-answers.yml`. From insi
 uvx copier update --defaults
 ```
 
-Copier applies a 3-way merge so local additions and edits are preserved while template guardrails update.
+Copier applies a 3-way merge so local additions and edits (such as `configs/*.yaml` and `research/notes/*.md`) are preserved while template guardrails update.
+
+## Cloud Workspace Bootstrap and CI
+
+Generated projects include rebuildable cloud bootstrap and CI definitions without any local paths, credentials, datasets, or model weights:
+
+- `scripts/setup.sh`: idempotent first-run bootstrap for fresh cloud workspaces; checks or installs `uv`, ensures the target Python version and `.venv` dependencies from `tools/lint/ci-requirements.txt`, configures Git hooks, and runs `make check`
+- `.github/workflows/check.yml`: GitHub Actions workflow running on `push` and `pull_request` with Python `3.12` (or configured `python_min_version`) and `uv`, executing the template's generic repository lint checks and `unittest` suite
+- `.gitlab-ci.yml`: retained for GitLab `merge_request_event` pipelines
+
+## What Does Not Go Into Git
+
+Generated projects keep environment-local and heavy/sensitive artifacts out of Git:
+
+- `.venv/` and Python caches (`__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`)
+- `.obsidian/` (local Obsidian workspace state; shared settings live in `obsidian.yaml`)
+- Credentials, API keys, and `.env` secrets
+- Raw datasets, model weights, and experiment tracking outputs (`mlruns/`, `mlartifacts/`)
+- OS metadata (`.DS_Store`)
 
 ## Checks Included in Generated Projects
 
