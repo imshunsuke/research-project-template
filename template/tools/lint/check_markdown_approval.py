@@ -5,14 +5,15 @@ from pathlib import Path
 import sys
 
 if __package__:
-    from .git_paths import ROOT, git, paths
+    from .git_paths import ROOT, ensure_git_repo, git, paths
 else:
-    from git_paths import ROOT, git, paths
+    from git_paths import ROOT, ensure_git_repo, git, paths
 
 
 def check(staged=False, merge_request=False, root=None, approval_override=None):
     """Return error lines for unapproved newly added Markdown files."""
     repo_root = ROOT if root is None else root
+    ensure_git_repo(repo_root)
     diff = ["diff", "--no-renames", "--diff-filter=A", "--name-only", "-z"]
     if merge_request:
         base = os.environ["CI_MERGE_REQUEST_DIFF_BASE_SHA"]
@@ -39,13 +40,16 @@ def check(staged=False, merge_request=False, root=None, approval_override=None):
     ]
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Check explicit approvals for new Markdown paths.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--staged", action="store_true")
     mode.add_argument("--merge-request", action="store_true")
-    args = parser.parse_args()
-    errors = check(staged=args.staged, merge_request=args.merge_request)
+    args = parser.parse_args(argv)
+    try:
+        errors = check(staged=args.staged, merge_request=args.merge_request)
+    except ValueError as error:
+        sys.exit(str(error))
     if errors:
         sys.exit("\n".join(errors))
     print("OK: Markdown path approvals")
