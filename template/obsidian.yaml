@@ -1,0 +1,21 @@
+version: v1.0.0
+revision: a0eb53a0573e2914627452510a776eb6f2b65d49
+plugins:
+  - yaml-editor
+  - json-viewer
+  - git-graph
+graph:
+  nodes_from: tools/lint/graph-nodes.txt
+  showTags: false
+  showAttachments: true
+  hideUnresolved: true
+  showOrphans: true
+  colorGroups: []
+  showArrow: false
+  textFadeMultiplier: 0
+  nodeSizeMultiplier: 1
+  lineSizeMultiplier: 1
+  centerStrength: 0.5
+  repelStrength: 10
+  linkStrength: 1
+  linkDistance: 250

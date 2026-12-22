@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+if worktrees=$(git worktree list --porcelain); then
+    prunable=$(printf '%s\n' "$worktrees" | awk '
+        /^worktree / { path = substr($0, 10) }
+        /^prunable( |$)/ { print "  " path }
+    ')
+    if [ -n "$prunable" ]; then
+        printf 'Worktree cleanup reminder: stale local registrations\n%s\nPreview cleanup with git worktree prune --dry-run --verbose --expire now\n' "$prunable" >&2
+    fi
+else
+    printf 'Worktree cleanup reminder: unable to inspect local registrations\n' >&2
+fi
+python3 tools/lint/check_markdown_approval.py --staged
+python3 tools/lint/check_directories.py
+python3 tools/lint/check_architecture.py --staged
+python3 tools/lint/check_visual_sources.py --staged
+if command -v uv >/dev/null 2>&1; then
+    uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/comment-requirements.txt python tools/lint/check_comments.py --staged
+    if [ -f .obsidian/graph.json ]; then
+        uv run --no-project --python {{ python_min_version }} --with PyYAML==6.0.3 python tools/lint/check_graph.py
+    else
+        uv run --no-project --python {{ python_min_version }} --with PyYAML==6.0.3 python tools/lint/check_graph.py --repository
+    fi
+else
+    python3 tools/lint/check_comments.py --staged
+    if [ -f .obsidian/graph.json ]; then
+        python3 tools/lint/check_graph.py
+    else
+        python3 tools/lint/check_graph.py --repository
+    fi
+fi
+if git diff --cached --quiet -- '*.md'; then
+    exit 0
+fi
+exec python3 tools/lint/check_note_tree.py --staged

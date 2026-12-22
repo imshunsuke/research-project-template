@@ -1,0 +1,213 @@
+"""Enforce Python package layer boundaries in the worktree or Git index."""
+import argparse
+import ast
+from graphlib import CycleError, TopologicalSorter
+from importlib.util import resolve_name
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+if __package__:
+    from .experiment_entry import FORBIDDEN_CLI_PACKAGES, check_entry, script_marker_lineno
+else:
+    from experiment_entry import FORBIDDEN_CLI_PACKAGES, check_entry, script_marker_lineno
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGE_NAME = "{{ package_name }}"
+LAYERS = {
+    "utils": {"utils"},
+    PACKAGE_NAME: {PACKAGE_NAME, "utils"},
+    "tools": {PACKAGE_NAME, "utils", "tools"},
+    "scripts": {PACKAGE_NAME, "utils", "tools"},
+    "tests": {PACKAGE_NAME, "utils", "tools", "tests"},
+}
+NON_PYTHON_DIRS = {"research", "publications", ".githooks", "configs", "datasets", "experiments"}
+
+
+def sources(staged, root=None):
+    """Yield (relative_path, source_text) pairs for Python modules to validate."""
+    repo_root = ROOT if root is None else root
+    flags = ["--stage"] if staged else ["--cached", "--others", "--exclude-standard"]
+    output = subprocess.check_output(["git", "ls-files", "-z", *flags], cwd=repo_root)
+    for record in sorted(set(output.split(b"\0")) - {b""}):
+        meta, name = record.split(b"\t", 1) if staged else (b"", record)
+        path = Path(os.fsdecode(name))
+        if path.parts[0] in NON_PYTHON_DIRS:
+            continue
+        if path.name == ".gitkeep":
+            continue
+        if path.suffix != ".py":
+            if path.parts[0] not in {"utils", "scripts", "src"}:
+                continue
+            if staged or (repo_root / path).exists():
+                raise ValueError(
+                    f"{path}:1: keep source packages Python-only; "
+                    "store experiment parameters in configs/ or data under datasets/"
+                )
+            continue
+        if staged:
+            data = subprocess.check_output(["git", "show", f":{path.as_posix()}"], cwd=repo_root)
+            link = meta.startswith(b"120000 ")
+        else:
+            if not (repo_root / path).is_file():
+                continue
+            link = (repo_root / path).is_symlink()
+            data = os.fsencode(os.readlink(repo_root / path)) if link else (repo_root / path).read_bytes()
+        if link:
+            raise ValueError(f"{path}:1: use a package import instead of symlinking Python sources")
+        yield path, data.decode("utf-8")
+
+
+def module_name(path):
+    """Map a repository-relative Python file path to its importable module name."""
+    parts = path.with_suffix("").parts
+    if parts[:2] == ("src", PACKAGE_NAME):
+        parts = parts[1:]
+    elif len(parts) == 1 or parts[0] not in LAYERS or parts[0] == PACKAGE_NAME:
+        raise ValueError(
+            f"{path}:1: invalid module location; "
+            f"put Python code under src/{PACKAGE_NAME}, utils, tools, scripts, or tests"
+        )
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    return ".".join(parts)
+
+
+def imports(tree, package):
+    """Yield (lineno, resolved_module_or_symbol) for imports in an AST."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                yield node.lineno, item.name
+        elif isinstance(node, ast.ImportFrom):
+            base = resolve_name("." * node.level + (node.module or ""), package)
+            for item in node.names:
+                yield node.lineno, f"{base}.{item.name}"
+        elif isinstance(node, ast.Call) and node.args and ast.unparse(node.func) in {
+            "__import__",
+            "import_module",
+            "importlib.import_module",
+        }:
+            first = node.args[0]
+            if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                yield node.lineno, resolve_name(first.value, package)
+
+
+def check_module(path, tree, layer):
+    """Reject sys.path mutations, PYTHONPATH overrides, and library __main__ blocks."""
+    system = {"sys"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            system.update(item.asname or item.name for item in node.names if item.name == "sys")
+        if isinstance(node, ast.ImportFrom) and node.module == "sys" and any(a.name == "path" for a in node.names):
+            raise ValueError(
+                f"{path}:{node.lineno}: use installed packages instead of importing sys.path; "
+                "install the project editably with 'pip install -e .'"
+            )
+        if isinstance(node, ast.Attribute) and node.attr == "path" and isinstance(node.value, ast.Name) and node.value.id in system:
+            raise ValueError(
+                f"{path}:{node.lineno}: use package imports or an editable dependency instead of sys.path"
+            )
+        if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store) and isinstance(node.slice, ast.Constant):
+            if node.slice.value == "PYTHONPATH":
+                raise ValueError(
+                    f"{path}:{node.lineno}: declare the package instead of mutating PYTHONPATH"
+                )
+        if layer in {"utils", PACKAGE_NAME} and isinstance(node, ast.If) and "__main__" in ast.unparse(node.test):
+            raise ValueError(
+                f"{path}:{node.lineno}: move the CLI entry point out of {layer} into tools/ or scripts/"
+            )
+
+
+def validate(files):
+    """Validate layer boundaries, script entry rules, and acyclicity across modules."""
+    files = list(files)
+    entries = {path.stem for path, _ in files if path.parts[0] == "scripts"}
+    local_modules = {module_name(path) for path, _ in files}
+    graph = {}
+    locations = {}
+    for path, source in files:
+        module = module_name(path)
+        if module in locations:
+            raise ValueError(
+                f"{path}:1: duplicates the module in {locations[module]}; remove or rename one file"
+            )
+        locations[module] = path
+        layer = module.split(".")[0]
+        if layer == "scripts":
+            check_entry(path, source)
+            if script_marker_lineno(source) is None:
+                raise ValueError(
+                    f"{path}:1: missing PEP 723 metadata block; "
+                    "declare '# /// script' for uv run --script"
+                )
+        tree = ast.parse(source, filename=str(path))
+        check_module(path, tree, layer)
+        package = module if path.stem == "__init__" else module.rpartition(".")[0]
+        edges = set()
+        for line, target in imports(tree, package):
+            dest = target.split(".")[0]
+            where = f"{path}:{line}"
+            if dest in entries:
+                raise ValueError(
+                    f"{where}: {target} is an experiment entry; "
+                    f"extract and import its interface from src/{PACKAGE_NAME}"
+                )
+            if layer == "utils" and dest in FORBIDDEN_CLI_PACKAGES:
+                raise ValueError(
+                    f"{where}: move CLI or experiment configuration out of utils into tools/ or scripts/"
+                )
+            if dest == "src":
+                raise ValueError(
+                    f"{where}: import {PACKAGE_NAME} directly using the editable installation instead of src.{PACKAGE_NAME}"
+                )
+            if dest in LAYERS and dest not in LAYERS[layer]:
+                raise ValueError(
+                    f"{where}: {layer} cannot import {target}; "
+                    f"move shared logic down to utils or src/{PACKAGE_NAME}"
+                )
+            if layer == "tools" and dest == "tools" and target.split(".")[1:2] != module.split(".")[1:2]:
+                raise ValueError(
+                    f"{where}: {target} belongs to another tool; "
+                    f"extract a shared interface into src/{PACKAGE_NAME} or utils"
+                )
+            if dest in LAYERS:
+                edges.add(target)
+            elif layer == "tools" and f"{package}.{dest}" in local_modules:
+                edges.add(f"{package}.{target}")
+        graph[module] = edges
+    dependencies = {}
+    for module, edges in graph.items():
+        targets = set()
+        for edge in edges:
+            target = edge if edge in graph else edge.rpartition(".")[0]
+            if target in graph and not (target == module and locations[module].stem == "__init__"):
+                targets.add(target)
+        dependencies[module] = targets
+    try:
+        tuple(TopologicalSorter(dependencies).static_order())
+    except CycleError as error:
+        cycle_nodes = error.args[1]
+        chain = " -> ".join(str(locations[name]) for name in cycle_nodes)
+        first_path = locations[cycle_nodes[0]]
+        raise ValueError(
+            f"{first_path}:1: import cycle ({chain}); extract the shared dependency into a lower layer"
+        ) from error
+    return len(graph)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--staged", action="store_true", help="inspect the complete pending commit")
+    args = parser.parse_args(argv)
+    try:
+        count = validate(sources(args.staged))
+    except (ValueError, SyntaxError, ImportError) as error:
+        sys.exit(str(error))
+    print(f"OK: {count} Python modules, no forbidden dependencies or cycles")
+
+
+if __name__ == "__main__":
+    main()

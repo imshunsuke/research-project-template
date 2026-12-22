@@ -1,0 +1,43 @@
+PYTHON ?= python3
+UV ?= uv
+
+.PHONY: hooks lint test check
+
+hooks:
+	git config --local core.hooksPath .githooks
+
+lint:
+	@if command -v $(UV) >/dev/null 2>&1; then \
+		$(UV) run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_markdown_approval.py; \
+		$(UV) run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_directories.py; \
+		$(UV) run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_architecture.py; \
+		$(UV) run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_visual_sources.py; \
+		$(UV) run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_note_tree.py; \
+		$(UV) run --no-project --python {{ python_min_version }} --with-requirements tools/lint/comment-requirements.txt python tools/lint/check_comments.py; \
+		if [ -f .obsidian/graph.json ]; then \
+			$(UV) run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_graph.py; \
+		else \
+			$(UV) run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_graph.py --repository; \
+		fi; \
+	else \
+		$(PYTHON) tools/lint/check_markdown_approval.py; \
+		$(PYTHON) tools/lint/check_directories.py; \
+		$(PYTHON) tools/lint/check_architecture.py; \
+		$(PYTHON) tools/lint/check_visual_sources.py; \
+		$(PYTHON) tools/lint/check_note_tree.py; \
+		$(PYTHON) tools/lint/check_comments.py; \
+		if [ -f .obsidian/graph.json ]; then \
+			$(PYTHON) tools/lint/check_graph.py; \
+		else \
+			$(PYTHON) tools/lint/check_graph.py --repository; \
+		fi; \
+	fi
+
+test:
+	@if command -v $(UV) >/dev/null 2>&1; then \
+		$(UV) run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python -m unittest discover -s tests; \
+	else \
+		$(PYTHON) -m unittest discover -s tests; \
+	fi
+
+check: lint test

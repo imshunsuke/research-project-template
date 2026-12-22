@@ -1,0 +1,26 @@
+repository-lint:
+  image: public.ecr.aws/docker/library/python:{{ python_min_version }}
+  variables:
+    GIT_DEPTH: "0"
+    GIT_SUBMODULE_STRATEGY: none
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  cache:
+    key:
+      prefix: pip-python{{ python_min_version | replace('.', '') }}-linux
+      files:
+        - tools/lint/ci-requirements.txt
+        - tools/lint/comment-requirements.txt
+    paths:
+      - .cache/pip/
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - python3 -m pip install -r tools/lint/ci-requirements.txt
+    - python3 tools/lint/check_markdown_approval.py --merge-request
+    - python3 tools/lint/check_directories.py
+    - python3 tools/lint/check_architecture.py
+    - python3 tools/lint/check_visual_sources.py --merge-request
+    - python3 tools/lint/check_note_tree.py
+    - python3 tools/lint/check_comments.py
+    - python3 tools/lint/check_graph.py --repository
+    - python3 -m unittest discover -s tests

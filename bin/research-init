@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Initialize a new research project repository from this Copier template."""
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+
+
+SLUG_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+PACKAGE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+PYTHON_VER_RE = re.compile(r"^3\.(1[0-9]|[0-9])$")
+
+
+def derive_slug(name):
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    if not slug or not slug[0].isalpha():
+        slug = "research-" + slug if slug else "research-project"
+    return slug
+
+
+def git_has_commits(repo_root):
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "HEAD"],
+        cwd=repo_root,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return result.returncode == 0
+
+
+def git_identity_configured(repo_root):
+    name = subprocess.run(
+        ["git", "config", "user.name"],
+        cwd=repo_root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    email = subprocess.run(
+        ["git", "config", "user.email"],
+        cwd=repo_root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    return bool(name.stdout.strip()) and bool(email.stdout.strip())
+
+
+def initialize_git_repo(dest):
+    if not (dest / ".git").exists():
+        init = subprocess.run(["git", "init", "-b", "main"], cwd=dest, capture_output=True, text=True)
+        if init.returncode != 0:
+            subprocess.run(["git", "init"], cwd=dest, check=True)
+    subprocess.run(["git", "config", "--local", "core.hooksPath", ".githooks"], cwd=dest, check=True)
+
+    hook = dest / ".githooks/pre-commit"
+    if hook.is_file():
+        hook.chmod(hook.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+    if not git_has_commits(dest):
+        subprocess.run(["git", "add", "-A"], cwd=dest, check=True)
+        cmd = ["git"]
+        if not git_identity_configured(dest):
+            cmd.extend(["-c", "user.name=Research Template", "-c", "user.email=template@example.invalid"])
+        cmd.extend(["commit", "--no-verify", "-q", "-m", "Initialize project from research-project-template"])
+        subprocess.run(cmd, cwd=dest, check=True)
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(
+        prog="research-init",
+        description="Create a new research project from the Copier template.",
+    )
+    parser.add_argument("destination", help="Target directory for the generated project.")
+    parser.add_argument("-n", "--name", help="Human-readable project name (e.g. 'My Research Project').")
+    parser.add_argument("-s", "--slug", help="Kebab-case project slug (derived from --name if omitted).")
+    parser.add_argument("--package-name", help="Python package name under src/ (derived from slug if omitted).")
+    parser.add_argument("--description", help="One-line project description.")
+    parser.add_argument("--author", help="Author or team name.")
+    parser.add_argument("--python-version", help="Minimum Python version (e.g. 3.12).")
+    parser.add_argument("--vcs-ref", help="Template Git ref/commit to copy from (defaults to HEAD).")
+    parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Prompt interactively for Copier variables instead of accepting defaults.",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Allow writing into an existing non-empty destination directory.",
+    )
+    parser.add_argument(
+        "--no-git-init",
+        action="store_true",
+        help="Do not initialize Git, hooks, or the baseline commit in the destination.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    template_root = Path(__file__).resolve().parent.parent
+    if not (template_root / "copier.yml").is_file():
+        sys.exit(f"Error: copier.yml not found in template repository {template_root}")
+    if not git_has_commits(template_root):
+        sys.exit(
+            f"Error: template repository {template_root} has no Git commits yet.\n"
+            "Commit the template files first so Copier can record _commit in .copier-answers.yml."
+        )
+    if shutil.which("uvx") is None:
+        sys.exit(
+            "Error: 'uvx' was not found on PATH.\n"
+            "Install uv (https://docs.astral.sh/uv/) and re-run research-init."
+        )
+
+    dest = Path(args.destination).expanduser().resolve()
+    if dest == template_root or template_root in dest.parents or dest in template_root.parents:
+        sys.exit(
+            f"Error: destination {dest} overlaps with template repository {template_root}.\n"
+            "Choose a separate target directory outside the template repository."
+        )
+    if dest.exists():
+        if not dest.is_dir():
+            sys.exit(f"Error: destination {dest} exists and is not a directory.")
+        if any(dest.iterdir()) and not args.force:
+            sys.exit(
+                f"Error: destination directory {dest} is not empty.\n"
+                "Choose an empty/new directory or pass --force to allow overwriting."
+            )
+
+    data = {}
+    if args.name is not None:
+        name = args.name.strip()
+        if not name or "/" in name or "\\" in name:
+            sys.exit("Error: --name must be non-empty and must not contain '/' or '\\'.")
+        data["project_name"] = name
+        if args.slug is None:
+            data["project_slug"] = derive_slug(name)
+
+    if args.slug is not None:
+        if not SLUG_RE.fullmatch(args.slug):
+            sys.exit(
+                f"Error: invalid --slug {args.slug!r}.\n"
+                "Use lowercase letters, digits, and hyphens, starting with a letter (^[a-z][a-z0-9-]*$)."
+            )
+        data["project_slug"] = args.slug
+
+    if args.package_name is not None:
+        if not PACKAGE_RE.fullmatch(args.package_name):
+            sys.exit(
+                f"Error: invalid --package-name {args.package_name!r}.\n"
+                "Use lowercase letters, digits, and underscores, starting with a letter (^[a-z][a-z0-9_]*$)."
+            )
+        data["package_name"] = args.package_name
+
+    if args.description is not None:
+        data["description"] = args.description
+    if args.author is not None:
+        data["author_name"] = args.author
+    if args.python_version is not None:
+        if not PYTHON_VER_RE.fullmatch(args.python_version):
+            sys.exit(
+                f"Error: invalid --python-version {args.python_version!r}.\n"
+                "Expected format like '3.11', '3.12', or '3.13'."
+            )
+        data["python_min_version"] = args.python_version
+
+    cmd = ["uvx", "copier", "copy"]
+    if args.force:
+        cmd.append("--overwrite")
+    if not args.interactive and "project_name" in data:
+        cmd.append("--defaults")
+    if args.vcs_ref:
+        cmd.extend(["--vcs-ref", args.vcs_ref])
+    for key, value in data.items():
+        cmd.extend(["--data", f"{key}={value}"])
+    cmd.extend([str(template_root), str(dest)])
+
+    result = subprocess.run(cmd)
+    if result.returncode != 0:
+        sys.exit(f"Error: copier copy failed with exit code {result.returncode}.")
+
+    if not args.no_git_init:
+        initialize_git_repo(dest)
+
+    print(f"Initialized research project at {dest}")
+    print("Next steps:")
+    print(f"  cd {dest}")
+    print("  make check")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,50 @@
+_min_copier_version: "9.0.0"
+_subdirectory: template
+_answers_file: .copier-answers.yml
+
+project_name:
+  type: str
+  help: Human-readable name of the research project.
+  validator: >-
+    {% if not project_name or not project_name.strip() %}
+    project_name must not be empty
+    {% elif '/' in project_name or '\\' in project_name %}
+    project_name must not contain path separators
+    {% endif %}
+
+project_slug:
+  type: str
+  help: Short kebab-case identifier used for repository and package distribution names.
+  default: "{{ project_name | lower | regex_replace('[^a-z0-9]+', '-') | regex_replace('^-+|-+$', '') or 'research-project' }}"
+  validator: >-
+    {% if not (project_slug | regex_search('^[a-z][a-z0-9-]*$')) %}
+    project_slug must match ^[a-z][a-z0-9-]*$
+    {% endif %}
+
+package_name:
+  type: str
+  help: Python import package name under src/.
+  default: "{{ project_slug | replace('-', '_') }}"
+  validator: >-
+    {% if not (package_name | regex_search('^[a-z][a-z0-9_]*$')) %}
+    package_name must match ^[a-z][a-z0-9_]*$
+    {% endif %}
+
+description:
+  type: str
+  help: One-line summary of the research project.
+  default: A reproducible research project.
+
+author_name:
+  type: str
+  help: Author or team name.
+  default: Research Team
+
+python_min_version:
+  type: str
+  help: Minimum Python version (for example, 3.12).
+  default: "3.12"
+  validator: >-
+    {% if not (python_min_version | regex_search('^3\\.(1[0-9]|[0-9])$')) %}
+    python_min_version must be in 3.x form such as 3.11, 3.12, or 3.13
+    {% endif %}

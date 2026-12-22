@@ -1,0 +1,128 @@
+"""Check the syntax of a project experiment entry without loading its dependencies."""
+import ast
+
+
+FORBIDDEN_CLI_PACKAGES = {"argparse", "click", "typer", "getopt", "hydra", "fire"}
+CONFIG_MODULE = "{{ package_name }}.config"
+
+
+def script_marker_lineno(source):
+    """Return the 1-based line number of a leading PEP 723 script marker, if present."""
+    for lineno, line in enumerate(source.splitlines(), 1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if lineno == 1 and stripped.startswith("#!"):
+            continue
+        if line == "# /// script":
+            return lineno
+        return None
+    return None
+
+
+def is_main_guard(node):
+    """Return True if node is an `if __name__ == '__main__':` block."""
+    return isinstance(node, ast.If) and ast.unparse(node.test) in {
+        "__name__ == '__main__'",
+        "'__main__' == __name__",
+    }
+
+
+def is_run_from_config_guard(node):
+    """Return True if node calls `run_from_config(fn)` as its sole body statement."""
+    if not is_main_guard(node) or len(node.body) != 1 or not isinstance(node.body[0], ast.Expr):
+        return False
+    call = node.body[0].value
+    return (
+        isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Name)
+        and call.func.id == "run_from_config"
+        and len(call.args) == 1
+        and isinstance(call.args[0], ast.Name)
+        and not call.keywords
+    )
+
+
+def check_entry(path, source):
+    """Validate that an experiment script uses YAML configuration and run_from_config."""
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names = [item.name.split(".")[0] for item in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            if node.level == 0 and node.module:
+                names = [node.module.split(".")[0]]
+                if node.module == "sys" and any(item.name == "argv" for item in node.names):
+                    raise ValueError(
+                        f"{path}:{node.lineno}: do not read sys.argv directly; "
+                        "put experiment parameters in YAML under configs/"
+                    )
+                if names[0] == "omegaconf" and any(item.name == "from_cli" for item in node.names):
+                    raise ValueError(
+                        f"{path}:{node.lineno}: do not use OmegaConf.from_cli; "
+                        "put experiment parameters in YAML under configs/"
+                    )
+            else:
+                names = []
+        else:
+            names = []
+        if set(names) & FORBIDDEN_CLI_PACKAGES or (
+            isinstance(node, ast.Attribute) and node.attr in {"argv", "from_cli"}
+        ):
+            raise ValueError(
+                f"{path}:{node.lineno}: CLI flag parsing is prohibited in scripts; "
+                "put experiment parameters in YAML under configs/"
+            )
+
+    marker_line = script_marker_lineno(source)
+    main_guards = [node for node in ast.walk(tree) if is_main_guard(node)]
+    if marker_line is not None:
+        if not tree.body:
+            raise ValueError(
+                f"{path}:{marker_line}: empty script after '# /// script'; "
+                "add an 'if __name__ == \"__main__\": run_from_config(...)' entry point"
+            )
+        guard = tree.body[-1]
+        if not is_run_from_config_guard(guard):
+            error_line = guard.body[0].lineno if is_main_guard(guard) and guard.body else guard.lineno
+            raise ValueError(
+                f"{path}:{error_line}: use 'if __name__ == \"__main__\": run_from_config(...)' "
+                "for the script entry point"
+            )
+    for guard in main_guards:
+        if not is_run_from_config_guard(guard):
+            error_line = guard.body[0].lineno if guard.body else guard.lineno
+            raise ValueError(
+                f"{path}:{error_line}: use 'if __name__ == \"__main__\": run_from_config(...)' "
+                "for the script entry point"
+            )
+        if guard is not tree.body[-1]:
+            raise ValueError(
+                f"{path}:{guard.lineno}: place 'if __name__ == \"__main__\": run_from_config(...)' "
+                "as the final script entry point"
+            )
+
+    if not main_guards:
+        raise ValueError(
+            f"{path}:1: expected a run_from_config entry; "
+            f"move reusable code to src/{{ package_name }} or utils"
+        )
+    if not any(
+        isinstance(node, ast.ImportFrom)
+        and node.module == CONFIG_MODULE
+        and node.level == 0
+        and any(alias.name == "run_from_config" and not alias.asname for alias in node.names)
+        for node in tree.body
+    ):
+        raise ValueError(f"{path}:1: import run_from_config from {CONFIG_MODULE}")
+    for node in tree.body:
+        if isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef)) or is_main_guard(node):
+            continue
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            continue
+        raise ValueError(
+            f"{path}:{node.lineno}: move top-level execution into the configured action "
+            "and store parameters in YAML under configs/"
+        )
+    if any(isinstance(node, ast.FunctionDef) and node.name == "run_from_config" for node in tree.body):
+        raise ValueError(f"{path}:1: do not shadow {CONFIG_MODULE}.run_from_config")

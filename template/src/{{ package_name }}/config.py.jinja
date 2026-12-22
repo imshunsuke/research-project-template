@@ -1,0 +1,29 @@
+"""Configuration loading and entry-point runner for {{ project_name }}."""
+from pathlib import Path
+import sys
+import yaml
+
+from . import ROOT
+
+
+def load_config(name):
+    """Load a named YAML configuration from configs/."""
+    if "/" in name or "\\" in name or ".." in name:
+        raise ValueError(f"configs/: invalid config name {name!r}; pass a stem under configs/")
+    path = ROOT / "configs" / f"{name}.yaml"
+    if not path.is_file():
+        raise FileNotFoundError(f"{path}: configuration file not found; create {path.relative_to(ROOT)}")
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}:1: expected a YAML mapping; fix top-level structure")
+    return data
+
+
+def run_from_config(entry_fn):
+    """Invoke an experiment entry function with a named config from configs/."""
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: <script> <config-name>")
+    config_name = sys.argv[1]
+    return entry_fn(config_name, load_config(config_name))

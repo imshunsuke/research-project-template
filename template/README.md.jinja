@@ -1,0 +1,29 @@
+# {{ project_name }}
+
+{{ description }}
+
+Maintainer: {{ author_name }}
+
+## Setup
+
+Enable the repository commit hooks and run the full check suite:
+
+```sh
+make hooks
+make check
+```
+
+## Project Layout
+
+- [1 {{ project_name }}.md](1%20{{ project_name | replace(' ', '%20') }}.md): root numbered research index
+- [AGENTS.md](AGENTS.md): repository conventions and engineering guardrails
+- [datasets/1.1 Datasets.md](datasets/1.1%20Datasets.md): dataset index
+- [experiments/1.2 Experiments.md](experiments/1.2%20Experiments.md): experiment index
+- [publications/papers/1.3 Papers.md](publications/papers/1.3%20Papers.md): paper index
+- [research/literature/README.md](research/literature/README.md): centralized literature index
+- `configs/`: YAML experiment configurations
+- `scripts/`: PEP 723 experiment entry points using `run_from_config`
+- `src/{{ package_name }}/`: core project Python package
+- `utils/`: shared low-level utilities
+- `tools/lint/`: repository-wide static checks
+- `tests/`: unit and lint regression tests

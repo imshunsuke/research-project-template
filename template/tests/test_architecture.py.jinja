@@ -1,0 +1,114 @@
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from {{ package_name }}.config import load_config
+from tools.lint import check_architecture as architecture
+from tools.lint.check_comments import comment_lines
+
+
+ENTRY = """# /// script
+# dependencies = ["{{ project_slug }}"]
+# [tool.uv.sources]
+# {{ project_slug }} = { path = "..", editable = true }
+# ///
+from {{ package_name }}.config import run_from_config
+
+
+def main(name, config):
+    print(name, config)
+
+
+if __name__ == "__main__":
+    run_from_config(main)
+"""
+
+
+class ArchitectureTests(unittest.TestCase):
+    def test_repository_architecture_passes(self):
+        count = architecture.validate(architecture.sources(False))
+        self.assertGreaterEqual(count, 5)
+
+    def test_forbidden_imports_report_path_line_and_fix(self):
+        for path, src, reason in (
+            ("utils/io.py", "from {{ package_name }} import config", "cannot import"),
+            ("utils/io.py", "import tools.lint", "cannot import"),
+            ("src/{{ package_name }}/io.py", "from scripts import run_exp", "cannot import"),
+            ("src/{{ package_name }}/io.py", "from importlib import import_module\nimport_module('tools.lint')", "cannot import"),
+            ("tools/a.py", "from tools.b import helper", "another tool"),
+            ("tests/test_io.py", "import scripts.run_exp", "cannot import"),
+            ("tests/test_io.py", "import run_exp", "experiment entry"),
+            ("utils/api.py", "import argparse", "YAML"),
+            ("utils/api.py", "if __name__ == '__main__': pass", "move the CLI"),
+            ("tests/test_io.py", "import sys as system\nsystem.path.insert(0, 'scripts')", "sys.path"),
+            ("tools/a.py", "from sys import path as p", "sys.path"),
+            ("tools/a.py", "env['PYTHONPATH'] = '/tmp'", "PYTHONPATH"),
+            ("loose.py", "pass", "invalid module location"),
+        ):
+            with self.subTest(path=path, src=src), self.assertRaisesRegex(ValueError, reason) as raised:
+                architecture.validate([(Path("scripts/run_exp.py"), ENTRY), (Path(path), src)])
+            self.assertRegex(str(raised.exception), rf"{path}:\d+:")
+
+    def test_cycle_from_relative_and_absolute_imports(self):
+        a = (Path("src/{{ package_name }}/a.py"), "from . import b")
+        b = (Path("src/{{ package_name }}/b.py"), "from {{ package_name }}.a import get")
+        with self.assertRaisesRegex(ValueError, "import cycle") as raised:
+            architecture.validate([a, b])
+        for path, _ in (a, b):
+            self.assertIn(str(path), str(raised.exception))
+        self.assertEqual(architecture.validate([a, (b[0], "from utils import helper")]), 2)
+
+    def test_entry_uses_approved_local_source_and_disallows_comments(self):
+        path = Path("scripts/example.py")
+        self.assertEqual(list(comment_lines(path, ENTRY.encode("utf-8"))), [])
+        for invalid in (
+            ENTRY.replace('".."', '"/tmp"'),
+            ENTRY.replace("editable = true", "editable = false"),
+            ENTRY.replace("tool.uv.sources", "tool.other"),
+        ):
+            self.assertTrue(list(comment_lines(path, invalid.encode("utf-8"))))
+        for src in (
+            ENTRY.replace("{{ package_name }}.config", "other"),
+            ENTRY.replace("run_from_config(main)", "main('x', {})"),
+            ENTRY.replace("def main", "import argparse\ndef main"),
+            ENTRY.split("# ///\n")[-1],
+            ENTRY.replace("def main", "def run_from_config(f): pass\ndef main"),
+        ):
+            with self.subTest(src=src), self.assertRaises(ValueError):
+                architecture.validate([(path, src)])
+
+    def test_index_and_worktree_have_separate_dependency_graphs(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(architecture, "ROOT", Path(temp)):
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "utils").mkdir()
+            file = root / "utils/helpers.py"
+            file.write_text("from scripts import bad\n", encoding="utf-8")
+            subprocess.run(["git", "add", "utils"], cwd=root, check=True)
+            file.write_text("import json\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "cannot import"):
+                architecture.validate(architecture.sources(True, root=root))
+            self.assertEqual(architecture.validate(architecture.sources(False, root=root)), 1)
+            (root / "utils/untracked.py").write_text("import tools\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "untracked.py"):
+                architecture.validate(architecture.sources(False, root=root))
+
+    def test_load_config_validates_name_and_mapping(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "configs").mkdir()
+            (root / "configs/demo.yaml").write_text("seed: 42\n", encoding="utf-8")
+            (root / "configs/bad.yaml").write_text("- item\n", encoding="utf-8")
+            with patch("{{ package_name }}.config.ROOT", root):
+                self.assertEqual(load_config("demo"), {"seed": 42})
+                with self.assertRaisesRegex(ValueError, "invalid config name"):
+                    load_config("../escape")
+                with self.assertRaisesRegex(ValueError, ":1: expected a YAML mapping"):
+                    load_config("bad")
+
+
+if __name__ == "__main__":
+    unittest.main()
