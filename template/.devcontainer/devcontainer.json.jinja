@@ -1,0 +1,25 @@
+{
+  "name": {{ project_name | tojson }},
+  "image": "mcr.microsoft.com/devcontainers/python:{{ python_min_version }}",
+  "features": {
+    "ghcr.io/devcontainers-extra/features/uv:1": {}
+  },
+  "remoteUser": "vscode",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
+        "python.testing.unittestEnabled": true,
+        "python.testing.unittestArgs": [
+          "-v",
+          "-s",
+          "tests"
+        ]
+      }
+    }
+  },
+  "postCreateCommand": "bash scripts/setup.sh"
+}

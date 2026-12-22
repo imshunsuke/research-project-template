@@ -43,10 +43,11 @@ Copier applies a 3-way merge so local additions and edits (such as `configs/*.ya
 
 ## Cloud Workspace Bootstrap and CI
 
-Generated projects include rebuildable cloud bootstrap and CI definitions without any local paths, credentials, datasets, or model weights:
+Generated projects include rebuildable cloud workspace, bootstrap, and CI definitions without any local paths, credentials, datasets, or model weights:
 
-- `scripts/setup.sh`: idempotent first-run bootstrap for fresh cloud workspaces; checks or installs `uv`, ensures the target Python version and `.venv` dependencies from `tools/lint/ci-requirements.txt`, configures Git hooks, and runs `make check`
-- `.github/workflows/check.yml`: GitHub Actions workflow running on `push` and `pull_request` with Python `3.12` (or configured `python_min_version`) and `uv`, executing the template's generic repository lint checks and `unittest` suite
+- `.devcontainer/devcontainer.json`: GitHub Codespaces / Dev Container definition using `mcr.microsoft.com/devcontainers/python:<python_min_version>` (default `3.12`) and the `uv` feature; automatically invokes `bash scripts/setup.sh` via `postCreateCommand` when the container is created
+- `scripts/setup.sh`: shared idempotent workspace bootstrap invoked by Codespaces (`postCreateCommand`) and usable manually in any fresh cloud or local checkout; checks or installs `uv`, ensures the target Python version and `.venv` dependencies from `tools/lint/ci-requirements.txt`, configures Git hooks, and runs `make check`
+- `.github/workflows/check.yml`: GitHub Actions CI workflow running on `push` and `pull_request` with Python `3.12` (or configured `python_min_version`) and `uv`, non-interactively enforcing the same repository lint checks and `unittest` suite on remote commits and PRs that Codespaces + `scripts/setup.sh` prepare interactively
 - `.gitlab-ci.yml`: retained for GitLab `merge_request_event` pipelines
 
 ## What Does Not Go Into Git

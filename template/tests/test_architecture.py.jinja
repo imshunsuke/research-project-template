@@ -108,6 +108,15 @@ class ArchitectureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r"scripts/config\.yaml:1: keep source packages Python-only"):
                 architecture.validate(architecture.sources(False, root=root))
 
+    def test_ignores_devcontainer_non_python_directory(self):
+        self.assertIn(".devcontainer", architecture.NON_PYTHON_DIRS)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / ".devcontainer").mkdir()
+            (root / ".devcontainer/devcontainer.json").write_text('{"name": "demo"}\n', encoding="utf-8")
+            self.assertEqual(architecture.validate(architecture.sources(False, root=root)), 0)
+
     def test_load_config_validates_name_and_mapping(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

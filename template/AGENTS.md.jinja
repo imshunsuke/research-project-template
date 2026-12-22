@@ -16,6 +16,10 @@ Run repository checks and tests with:
 make check
 ```
 
+- **Codespaces / Dev Containers** ([.devcontainer/devcontainer.json](.devcontainer/devcontainer.json)) launch a Python `{{ python_min_version }}` container with `uv` and automatically invoke [scripts/setup.sh](scripts/setup.sh) via `postCreateCommand`.
+- **[scripts/setup.sh](scripts/setup.sh)** is the idempotent workspace bootstrap script shared by Codespaces and fresh manual/cloud clones (`uv`, Python `{{ python_min_version }}`, `.venv`, `.githooks`, and `make check`).
+- **GitHub Actions** ([.github/workflows/check.yml](.github/workflows/check.yml)) enforces the repository lint checks and `unittest` suite on `push` and `pull_request`, while **GitLab CI** ([.gitlab-ci.yml](.gitlab-ci.yml)) is retained for `merge_request_event` pipelines.
+
 ## Directory Boundaries
 
 - `utils/`: shared helper utilities with no dependency on `{{ package_name }}`, `tools`, `scripts`, or `tests`.

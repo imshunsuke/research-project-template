@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import re
@@ -13,6 +14,7 @@ from tools.lint.check_comments import comment_lines
 
 
 ROOT = Path(__file__).resolve().parents[1]
+DEVCONTAINER = ROOT / ".devcontainer/devcontainer.json"
 SETUP_SCRIPT = ROOT / "scripts/setup.sh"
 GITHUB_WORKFLOW = ROOT / ".github/workflows/check.yml"
 GITLAB_CI = ROOT / ".gitlab-ci.yml"
@@ -222,6 +224,43 @@ class SetupAndCITests(unittest.TestCase):
 
         gitlab = yaml.safe_load(GITLAB_CI.read_text(encoding="utf-8"))
         self.assertIn("repository-lint", gitlab)
+
+    def test_devcontainer_config_is_valid_and_bootstraps_via_setup_script(self):
+        self.assertTrue(DEVCONTAINER.is_file())
+        raw_text = DEVCONTAINER.read_text(encoding="utf-8")
+        for marker in ("{" + "{", "}" + "}", "{" + "%", "%" + "}"):
+            self.assertNotIn(marker, raw_text)
+        for forbidden in (
+            "/Users/",
+            "/home/",
+            "C:\\",
+            "decision-for-control",
+            "TOKEN",
+            "SECRET",
+            "PASSWORD",
+            "API_KEY",
+            ".safetensors",
+            ".ckpt",
+        ):
+            self.assertNotIn(forbidden, raw_text)
+
+        config = json.loads(raw_text)
+        self.assertIsInstance(config, dict)
+        self.assertEqual(config.get("name"), {{ project_name | tojson }})
+        self.assertEqual(config.get("image"), f"mcr.microsoft.com/devcontainers/python:{EXPECTED_PYTHON}")
+
+        features = config.get("features")
+        self.assertIsInstance(features, dict)
+        self.assertTrue(any("uv" in key for key in features))
+
+        post_create = config.get("postCreateCommand")
+        if isinstance(post_create, list):
+            post_create_text = " ".join(str(item) for item in post_create)
+        elif isinstance(post_create, dict):
+            post_create_text = " ".join(str(value) for value in post_create.values())
+        else:
+            post_create_text = str(post_create or "")
+        self.assertIn("scripts/setup.sh", post_create_text)
 
 
 if __name__ == "__main__":
