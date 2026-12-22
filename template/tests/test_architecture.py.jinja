@@ -41,7 +41,7 @@ class ArchitectureTests(unittest.TestCase):
             ("tools/a.py", "from tools.b import helper", "another tool"),
             ("tests/test_io.py", "import scripts.run_exp", "cannot import"),
             ("tests/test_io.py", "import run_exp", "experiment entry"),
-            ("utils/api.py", "import argparse", "YAML"),
+            ("utils/api.py", "import argparse", "move CLI"),
             ("utils/api.py", "if __name__ == '__main__': pass", "move the CLI"),
             ("tests/test_io.py", "import sys as system\nsystem.path.insert(0, 'scripts')", "sys.path"),
             ("tools/a.py", "from sys import path as p", "sys.path"),

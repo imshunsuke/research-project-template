@@ -263,7 +263,8 @@ def check(staged=False, root=None):
         if not staged and not path.is_file():
             continue
         content = read_note(name, staged, root=repo_root)
-        number = ids.get(re.fullmatch(r"(\d+(?:\.\d+)*) .+", path.stem)[1]) if re.fullmatch(r"(\d+(?:\.\d+)*) .+", path.stem) else None
+        stem_match = re.fullmatch(r"(\d+(?:\.\d+)*) .+", path.stem)
+        number = stem_match[1] if stem_match else None
         is_numbered = number is not None and ids.get(number) == name
         boundary = path.parent if is_numbered else resolved_root
 
