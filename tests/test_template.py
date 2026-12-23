@@ -30,6 +30,7 @@ class TemplateInitTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
             for relative in (
                 "README.md",
+                "README.en.md",
                 "AGENTS.md",
                 "docs/README.md",
                 "figures",
@@ -45,6 +46,8 @@ class TemplateInitTests(unittest.TestCase):
             self.assertFalse((dest / "notes").exists())
             self.assertFalse((dest / "literature").exists())
             self.assertTrue((dest / ".git").exists())
+            self.assertIn("[English](README.en.md)", (dest / "README.md").read_text(encoding="utf-8"))
+            self.assertIn("[中文](README.md)", (dest / "README.en.md").read_text(encoding="utf-8"))
 
     def test_init_rerun_does_not_overwrite_existing_files(self):
         with tempfile.TemporaryDirectory() as temp:
