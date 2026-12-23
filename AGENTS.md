@@ -2,6 +2,8 @@
 
 This repository is the Copier template used to create research projects. GitHub is the source of truth.
 
+The default README is Chinese in `README.md`. The English version is `README.en.md`. Generated projects use the same pair.
+
 ## Initialize a project
 
 ```sh

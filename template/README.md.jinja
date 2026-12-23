@@ -1,12 +1,14 @@
 # {{ project_name }}
 
+[中文](README.md) | [English](README.en.md)
+
 {{ description }}
 
-Maintainer: {{ author_name }}
+维护者：{{ author_name }}
 
-## Local Setup
+## 本地设置
 
-Enable the repository commit hooks and run the full check suite:
+启用仓库提交 hooks，并运行完整检查：
 
 ```sh
 make hooks
@@ -14,56 +16,57 @@ make check
 bash scripts/check.sh
 ```
 
-## Cloud Workspace and GitHub Codespaces
+## 云端工作区与 GitHub Codespaces
 
-- **GitHub Codespaces / Dev Containers** ([.devcontainer/devcontainer.json](.devcontainer/devcontainer.json)): provisions a Python `{{ python_min_version }}` container (`mcr.microsoft.com/devcontainers/python:{{ python_min_version }}`) with `uv` installed and automatically runs `bash scripts/setup.sh` via `postCreateCommand` after container creation.
-- **Bootstrap entrypoint** ([scripts/setup.sh](scripts/setup.sh)): idempotent setup script shared by Codespaces and fresh cloud or local clones. Run `./scripts/setup.sh` from the repository root to check or install `uv`, ensure Python `{{ python_min_version }}`, create or update `.venv` with `tools/lint/ci-requirements.txt`, configure local Git hooks, and run `make check`. It stores no credentials, datasets, model weights, or machine-specific paths.
+- **GitHub Codespaces / Dev Containers**（[.devcontainer/devcontainer.json](.devcontainer/devcontainer.json)）：提供 Python `{{ python_min_version }}` 容器（`mcr.microsoft.com/devcontainers/python:{{ python_min_version }}`），安装 `uv`，并在容器创建后通过 `postCreateCommand` 自动运行 `bash scripts/setup.sh`。
+- **引导入口**（[scripts/setup.sh](scripts/setup.sh)）：Codespaces 与全新云端或本地克隆共用的幂等设置脚本。在仓库根目录运行 `./scripts/setup.sh`，检查或安装 `uv`，确保 Python `{{ python_min_version }}`，用 `tools/lint/ci-requirements.txt` 创建或更新 `.venv`，配置本地 Git hooks，并运行 `make check`。它不保存凭据、数据集、模型权重或机器相关路径。
 
-## Continuous Integration
+## 持续集成
 
-- **GitHub Actions** ([.github/workflows/check.yml](.github/workflows/check.yml)): complements Codespaces and `scripts/setup.sh` by running `bash scripts/check.sh` non-interactively on every `push` and `pull_request` using Python `{{ python_min_version }}` and `uv`.
-- **GitLab CI** ([.gitlab-ci.yml](.gitlab-ci.yml)): retained for `merge_request_event` pipelines.
+- **GitHub Actions**（[.github/workflows/check.yml](.github/workflows/check.yml)）：配合 Codespaces 和 `scripts/setup.sh`，在每次 `push` 和 `pull_request` 时用 Python `{{ python_min_version }}` 和 `uv` 非交互运行 `bash scripts/check.sh`。
+- **GitLab CI**（[.gitlab-ci.yml](.gitlab-ci.yml)）：保留给 `merge_request_event` 流水线。
 
-## Updating from the Template
+## 从模板更新
 
-From a clean Git working tree, pull template guardrail updates with Copier:
+在干净的 Git 工作区中，用 Copier 拉取模板约束更新：
 
 ```sh
 uvx copier update --defaults
 ```
 
-Copier performs a 3-way merge using `.copier-answers.yml` so local files such as `configs/*.yaml` and `research/notes/*.md` are preserved.
+Copier 会基于 `.copier-answers.yml` 做三方合并，因此 `configs/*.yaml` 和 `research/notes/*.md` 这类本地文件会保留。
 
-## What Does Not Go Into Git
+## 哪些内容不进入 Git
 
-Keep the following out of Git commits:
+以下内容不要提交到 Git：
 
-- `.venv/`, build artifacts, and tool caches (`__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`)
-- `.obsidian/` local workspace files (shared settings belong in `obsidian.yaml`)
-- Credentials, tokens, and `.env` files
-- Large datasets, model checkpoints/weights, and tracking runs (`mlruns/`, `mlartifacts/`)
-- OS files such as `.DS_Store`
+- `.venv/`、构建产物和工具缓存（`__pycache__/`、`.pytest_cache/`、`.ruff_cache/`、`.mypy_cache/`）
+- `.obsidian/` 本地工作区文件（共享设置放在 `obsidian.yaml`）
+- 凭据、token 和 `.env` 文件
+- 大型数据集、模型检查点/权重，以及跟踪运行（`mlruns/`、`mlartifacts/`）
+- `.DS_Store` 这类操作系统文件
 
-## Project Layout
+## 项目结构
 
-- [1 {{ project_name }}.md](1%20{{ project_name | replace(' ', '%20') }}.md): root numbered research index
-- [AGENTS.md](AGENTS.md): repository conventions and engineering guardrails
-- [datasets/1.1 Datasets.md](datasets/1.1%20Datasets.md): dataset index
-- [experiments/1.2 Experiments.md](experiments/1.2%20Experiments.md): experiment index
-- [publications/papers/1.3 Papers.md](publications/papers/1.3%20Papers.md): paper index
-- [research/literature/README.md](research/literature/README.md): centralized literature index
-- [docs/README.md](docs/README.md): project documentation
-- [research/notes](research/notes): working research notes
-- [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json): GitHub Codespaces / Dev Container definition
-- [scripts/setup.sh](scripts/setup.sh): cloud workspace bootstrap script
-- [scripts/check.sh](scripts/check.sh): unified local and CI check entry
-- [.github/workflows/check.yml](.github/workflows/check.yml): GitHub Actions verification workflow
-- [.gitlab-ci.yml](.gitlab-ci.yml): GitLab CI merge request pipeline
-- `configs/`: YAML experiment configurations
-- `figures/`: rendered figures and matching editable sources
-- `research/notes/`: working research notes
-- `scripts/`: PEP 723 experiment entry points using `run_from_config`, plus `setup.sh` and `check.sh`
-- `src/{{ package_name }}/`: core project Python package
-- `utils/`: shared low-level utilities
-- `tools/lint/`: repository-wide static checks
-- `tests/`: unit and lint regression tests
+- [1 {{ project_name }}.md](1%20{{ project_name | replace(' ', '%20') }}.md)：根编号研究索引
+- [AGENTS.md](AGENTS.md)：仓库约定和工程约束
+- [datasets/1.1 Datasets.md](datasets/1.1%20Datasets.md)：数据集索引
+- [experiments/1.2 Experiments.md](experiments/1.2%20Experiments.md)：实验索引
+- [publications/papers/1.3 Papers.md](publications/papers/1.3%20Papers.md)：论文索引
+- [research/literature/README.md](research/literature/README.md)：集中文献索引
+- [docs/README.md](docs/README.md)：项目文档
+- [research/notes](research/notes)：研究工作笔记
+- [README.en.md](README.en.md)：英文说明
+- [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json)：GitHub Codespaces / Dev Container 定义
+- [scripts/setup.sh](scripts/setup.sh)：云端工作区引导脚本
+- [scripts/check.sh](scripts/check.sh)：统一的本地与 CI 检查入口
+- [.github/workflows/check.yml](.github/workflows/check.yml)：GitHub Actions 验证工作流
+- [.gitlab-ci.yml](.gitlab-ci.yml)：GitLab CI merge request 流水线
+- `configs/`：YAML 实验配置
+- `figures/`：渲染后的图和对应的可编辑源文件
+- `research/notes/`：研究工作笔记
+- `scripts/`：使用 `run_from_config` 的 PEP 723 实验入口，以及 `setup.sh` 和 `check.sh`
+- `src/{{ package_name }}/`：核心项目 Python 包
+- `utils/`：共享底层工具
+- `tools/lint/`：仓库级静态检查
+- `tests/`：单元测试和 lint 回归测试

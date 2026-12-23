@@ -1,77 +1,79 @@
-# Research Project Template
+# 科研项目模板
 
-Reusable [Copier](https://copier.readthedocs.io/) template extracting project-agnostic engineering guardrails from WDM into a clean research repository baseline.
+[中文](README.md) | [English](README.en.md)
 
-Copier is used so generated projects can later run `uvx copier update --defaults`. First-time initialization does not require Copier flags.
+这是一个可复用的 [Copier](https://copier.readthedocs.io/) 模板，从 WDM 中提取与具体课题无关的工程约束，生成干净的科研仓库基线。
 
-## Prerequisites
+使用 Copier，是为了让生成后的项目之后可以运行 `uvx copier update --defaults`。首次初始化不需要填写 Copier 参数。
+
+## 前置条件
 
 - Git
-- [uv](https://docs.astral.sh/uv/) (`uvx` is used to run Copier and isolated lint environments)
-- Python matching `python_min_version` (default `3.12`; `uv` manages or downloads it automatically)
+- [uv](https://docs.astral.sh/uv/)（`uvx` 用于运行 Copier 和隔离的 lint 环境）
+- 与 `python_min_version` 匹配的 Python（默认 `3.12`；`uv` 会自动管理或下载）
 
-## Create a New Project
+## 创建新项目
 
-From this repository:
+在本仓库中运行：
 
 ```sh
 ./scripts/init_project.sh /path/to/my-project --name "My Research Project" --slug my-research-project
 ```
 
-`./bin/research-init` is the same initializer. If the destination is omitted, the current directory is used.
+`./bin/research-init` 是同一个初始化入口。如果省略目标目录，则使用当前目录。
 
-Optional flags:
+可选参数：
 
 - `--author "Team Name"`
 - `--description "Short description"`
 - `--python-version 3.12`
-- `--interactive` (prompt for Copier answers interactively)
-- `--force` (overwrite existing template files in a non-empty directory)
-- `--no-git-init` (skip `git init`, hook setup, and initial baseline commit)
+- `--interactive`（交互填写 Copier 答案）
+- `--force`（覆盖非空目录中已有的模板文件）
+- `--no-git-init`（跳过 `git init`、hook 配置和初始基线提交）
 
-Re-running the initializer fills missing files and does not overwrite existing files unless `--force` is passed.
+重复运行初始化脚本会补齐缺失文件；除非传入 `--force`，否则不会覆盖已有文件。
 
-You can also invoke Copier directly:
+也可以直接调用 Copier：
 
 ```sh
 uvx copier copy /path/to/research-project-template /path/to/my-project
 ```
 
-## Update an Existing Project
+## 更新已有项目
 
-Generated projects store template provenance in `.copier-answers.yml`. From inside the generated Git repository (with a clean working tree):
+生成后的项目会把模板来源记录在 `.copier-answers.yml`。在生成项目的 Git 仓库内、且工作区干净时运行：
 
 ```sh
 uvx copier update --defaults
 ```
 
-Copier applies a 3-way merge so local additions and edits (such as `configs/*.yaml` and `research/notes/*.md`) are preserved while template guardrails update.
+Copier 会做三方合并，因此本地新增和修改（例如 `configs/*.yaml` 和 `research/notes/*.md`）会保留，同时更新模板约束。
 
-## Cloud Workspace Bootstrap and CI
+## 云端工作区引导与 CI
 
-Generated projects include rebuildable cloud workspace, bootstrap, and CI definitions without any local paths, credentials, datasets, or model weights:
+生成后的项目包含可重建的云端工作区、引导脚本和 CI 定义，不含本机路径、凭据、数据集或模型权重：
 
-- `.devcontainer/devcontainer.json`: GitHub Codespaces / Dev Container definition using `mcr.microsoft.com/devcontainers/python:<python_min_version>` (default `3.12`) and the `uv` feature; automatically invokes `bash scripts/setup.sh` via `postCreateCommand` when the container is created
-- `scripts/setup.sh`: shared idempotent workspace bootstrap invoked by Codespaces (`postCreateCommand`) and usable manually in any fresh cloud or local checkout; checks or installs `uv`, ensures the target Python version and `.venv` dependencies from `tools/lint/ci-requirements.txt`, configures Git hooks, and runs `make check`
-- `scripts/check.sh`: unified local and CI entry for structure, link, literature, note, figure, lint, and test checks
-- `.github/workflows/check.yml`: GitHub Actions CI workflow running on `push` and `pull_request` with Python `3.12` (or configured `python_min_version`) and `uv`, executing the same `bash scripts/check.sh` entry used locally
-- `.gitlab-ci.yml`: retained for GitLab `merge_request_event` pipelines
+- `.devcontainer/devcontainer.json`：GitHub Codespaces / Dev Container 定义，使用 `mcr.microsoft.com/devcontainers/python:<python_min_version>`（默认 `3.12`）和 `uv` feature；容器创建时通过 `postCreateCommand` 自动执行 `bash scripts/setup.sh`
+- `scripts/setup.sh`：Codespaces（`postCreateCommand`）与任意全新云端或本地检出共用的幂等引导脚本；检查或安装 `uv`，确保目标 Python 版本和来自 `tools/lint/ci-requirements.txt` 的 `.venv` 依赖，配置 Git hooks，并运行 `make check`
+- `scripts/check.sh`：结构、链接、文献、笔记、图表、lint 和测试的统一本地与 CI 入口
+- `.github/workflows/check.yml`：在 `push` 和 `pull_request` 时运行的 GitHub Actions，使用 Python `3.12`（或配置的 `python_min_version`）和 `uv`，执行与本地相同的 `bash scripts/check.sh`
+- `.gitlab-ci.yml`：保留给 GitLab `merge_request_event` 流水线
 
-The template repository itself also runs `.github/workflows/check.yml` on `push` and `pull_request`. That workflow installs Python `3.12`, confirms Copier is available, and executes `bash scripts/check.sh`.
+模板仓库自身也会在 `push` 和 `pull_request` 时运行 `.github/workflows/check.yml`。该工作流安装 Python `3.12`，确认 Copier 可用，并执行 `bash scripts/check.sh`。
 
-## What Does Not Go Into Git
+## 哪些内容不进入 Git
 
-Generated projects keep environment-local and heavy/sensitive artifacts out of Git:
+生成后的项目会把环境本地文件和体积大或敏感的产物排除在 Git 之外：
 
-- `.venv/` and Python caches (`__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`)
-- `.obsidian/` (local Obsidian workspace state; shared settings live in `obsidian.yaml`)
-- Credentials, API keys, and `.env` secrets
-- Raw datasets, model weights, and experiment tracking outputs (`mlruns/`, `mlartifacts/`)
-- OS metadata (`.DS_Store`)
+- `.venv/` 和 Python 缓存（`__pycache__/`、`.pytest_cache/`、`.ruff_cache/`、`.mypy_cache/`）
+- `.obsidian/`（本地 Obsidian 工作区状态；共享设置放在 `obsidian.yaml`）
+- 凭据、API key 和 `.env` 密钥
+- 原始数据集、模型权重和实验跟踪输出（`mlruns/`、`mlartifacts/`）
+- 操作系统元数据（`.DS_Store`）
 
-## Checks Included in Generated Projects
+## 生成项目中的检查
 
-Run inside a generated project:
+在生成后的项目内运行：
 
 ```sh
 make lint
@@ -80,18 +82,18 @@ make check
 bash scripts/check.sh
 ```
 
-Or run individual checks:
+也可以单独运行检查：
 
-- `python3 tools/lint/check_directories.py` — directory allowlist (`tools/lint/allowed-directories.txt`)
-- `python3 tools/lint/check_links.py` — Markdown internal links plus image and attachment links
-- `python3 tools/lint/check_note_tree.py` — numbered note hierarchy, local Markdown links, literature index ordering, and no bibliography headings inside notes
-- `python3 tools/lint/check_visual_sources.py` — rendered figures/tables/PDFs paired with editable `.tex` sources and booktabs/caption checks (excluding `research/literature/*.pdf`)
-- `python3 tools/lint/check_graph.py --repository` — `obsidian.yaml` schema, pinned `revision`, `tools/lint/graph-nodes.txt` integrity, and `.obsidian/` Git isolation
-- `python3 tools/lint/check_architecture.py` — Python package layer boundaries (`utils` -> `src/<pkg>` -> `tools` -> `scripts`/`tests`), no `sys.path`/`PYTHONPATH` hacks, no import cycles
-- `uv run --no-project --python 3.12 --with-requirements tools/lint/comment-requirements.txt python tools/lint/check_comments.py` — prohibits code comments (except shebangs and PEP 723 script metadata)
-- `python3 tools/lint/check_markdown_approval.py` — requires explicit approval for newly added Markdown paths
+- `python3 tools/lint/check_directories.py` — 目录白名单（`tools/lint/allowed-directories.txt`）
+- `python3 tools/lint/check_links.py` — Markdown 内部链接，以及图片和附件链接
+- `python3 tools/lint/check_note_tree.py` — 编号笔记层级、本地 Markdown 链接、文献索引排序，以及笔记中不允许出现参考文献标题
+- `python3 tools/lint/check_visual_sources.py` — 渲染后的图/表/PDF 必须有同名可编辑 `.tex` 源文件，并检查 booktabs/caption（排除 `research/literature/*.pdf`）
+- `python3 tools/lint/check_graph.py --repository` — `obsidian.yaml` 结构、固定的 `revision`、`tools/lint/graph-nodes.txt` 完整性，以及 `.obsidian/` 的 Git 隔离
+- `python3 tools/lint/check_architecture.py` — Python 包分层边界（`utils` -> `src/<pkg>` -> `tools` -> `scripts`/`tests`），禁止 `sys.path`/`PYTHONPATH` 改写，禁止导入环
+- `uv run --no-project --python 3.12 --with-requirements tools/lint/comment-requirements.txt python tools/lint/check_comments.py` — 禁止代码注释（shebang 和 PEP 723 脚本元数据除外）
+- `python3 tools/lint/check_markdown_approval.py` — 新增 Markdown 路径需要明确批准
 
-If a check is run outside a Git repository, it stops with:
+如果检查在非 Git 仓库中运行，会停止并提示：
 
 ```
 当前目录不是 Git 仓库
@@ -99,22 +101,22 @@ If a check is run outside a Git repository, it stops with:
 当前检查因此没有继续执行
 ```
 
-## Template Repository Checks
+## 模板仓库检查
 
-Run in this template repository:
+在本模板仓库中运行：
 
 ```sh
 make check
 ```
 
-This lints the template, runs template tests, initializes an empty project in a temporary directory, and runs the generated project's `scripts/check.sh`.
+该命令会检查模板、运行模板测试、在临时目录初始化空项目，并运行生成项目的 `scripts/check.sh`。
 
-## What Was Excluded (Project-Specific Rules)
+## 未纳入的课题专用规则
 
-The following WDM-specific rules are intentionally **not** part of this template and should be added per project only if needed:
+以下 WDM 专用规则有意**不**放入本模板，仅在具体课题需要时再添加：
 
-- Benchmark trajectory layouts, `task-metadata.json`, and `BenchRun` rollout harnesses (`check_benchmark.py`)
-- Decision-point dataset and question YAML schemas (`check_dataset.py`)
-- Model registries, `model.yaml`, and Git LFS pointer/filter rules (`check_models.py`, `check_lfs_changes.py`, `.lfsconfig`)
-- Experiment config matrices and table vocabulary checks (`check_experiment_configs.py`, `check_table_vocab.py`)
-- Internal skill-copy mirroring (`check_skill_copies.py`) and WDM-specific `d4c-portrait-graph` settings
+- Benchmark 轨迹布局、`task-metadata.json` 和 `BenchRun` rollout harness（`check_benchmark.py`）
+- Decision-point 数据集和问题 YAML 结构（`check_dataset.py`）
+- 模型注册表、`model.yaml` 和 Git LFS 指针/过滤规则（`check_models.py`、`check_lfs_changes.py`、`.lfsconfig`）
+- 实验配置矩阵和表格词汇检查（`check_experiment_configs.py`、`check_table_vocab.py`）
+- 内部 skill 副本镜像（`check_skill_copies.py`）以及 WDM 专用的 `d4c-portrait-graph` 设置
