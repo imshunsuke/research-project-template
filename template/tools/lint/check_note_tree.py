@@ -8,6 +8,11 @@ import subprocess
 import sys
 from urllib.parse import unquote, urlsplit
 
+if __package__:
+    from .git_paths import ensure_git_repo
+else:
+    from git_paths import ensure_git_repo
+
 
 ROOT = Path(__file__).resolve().parents[2]
 LITERATURE_INDEX = "research/literature/README.md"
@@ -33,8 +38,9 @@ def read_note(name, staged, root=None):
     return (repo_root / name).read_text(encoding="utf-8")
 
 
-def check_literature(content):
-    """Validate research/literature/README.md headings, date order, and unique URLs."""
+def check_literature(content, index_path=None):
+    """Validate literature index headings, date order, and unique URLs."""
+    literature_index = LITERATURE_INDEX if index_path is None else index_path
     headings = ["# 文献索引", "## 论文", "## 文章"]
     online = "## 在线资料（按收录日期）"
     if online in content.splitlines():
@@ -48,7 +54,7 @@ def check_literature(content):
         for previous, current in zip(dated_entries, dated_entries[1:]):
             if previous[0] < current[0]:
                 errors.append(
-                    f"{LITERATURE_INDEX}:{current[1]}: list entries in descending date order; "
+                    f"{literature_index}:{current[1]}: list entries in descending date order; "
                     f"move this entry above line {previous[1]}"
                 )
                 return
@@ -65,7 +71,7 @@ def check_literature(content):
         match = LITERATURE_ENTRY.fullmatch(line) if next_heading >= 2 else None
         if not match or not match["title"].strip():
             errors.append(
-                f"{LITERATURE_INDEX}:{line_no}: invalid literature entry format; "
+                f"{literature_index}:{line_no}: invalid literature entry format; "
                 "use '- Author (YYYY-MM-DD). [Title](https://example.org)'"
             )
             continue
@@ -75,7 +81,7 @@ def check_literature(content):
                 raise ValueError("missing link hostname")
         except ValueError:
             errors.append(
-                f"{LITERATURE_INDEX}:{line_no}: invalid calendar date or HTTP(S) URL; "
+                f"{literature_index}:{line_no}: invalid calendar date or HTTP(S) URL; "
                 "fix the YYYY-MM-DD date and full link"
             )
             continue
@@ -83,15 +89,15 @@ def check_literature(content):
         source = match["url"]
         if source in sources:
             errors.append(
-                f"{LITERATURE_INDEX}:{line_no}: duplicate source URL (first listed at line {sources[source]}); "
-                f"remove the duplicate entry in {LITERATURE_INDEX}"
+                f"{literature_index}:{line_no}: duplicate source URL (first listed at line {sources[source]}); "
+                f"remove the duplicate entry in {literature_index}"
             )
         sources[source] = line_no
     if next_heading >= 2:
         check_date_order()
     if next_heading < len(headings):
         errors.append(
-            f"{LITERATURE_INDEX}:1: missing heading {headings[next_heading]!r}; "
+            f"{literature_index}:1: missing heading {headings[next_heading]!r}; "
             f"add {headings[next_heading]!r} in order"
         )
     return errors
@@ -100,6 +106,7 @@ def check_literature(content):
 def repo_file_set(staged=False, root=None):
     """Return all active repository-relative paths in the Git index (or worktree)."""
     repo_root = ROOT if root is None else root
+    ensure_git_repo(repo_root)
     args = ["git", "ls-files", "-z", "--cached"]
     if not staged:
         args.extend(["--others", "--exclude-standard"])
@@ -248,7 +255,7 @@ def check(staged=False, root=None):
             ids[number] = name
             notes[path.stem] = number
 
-    if "1" not in ids:
+    if ids and "1" not in ids:
         raise ValueError(
             "README.md:1: missing root note matching '1 <Title>.md'; "
             "create a root numbered note (for example, '1 Overview.md') at the repository root"
@@ -376,3 +383,5 @@ if __name__ == "__main__":
         check(args.staged)
     except ValueError as error:
         sys.exit(str(error))
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.stderr.decode("utf-8", "replace") if error.stderr else str(error))

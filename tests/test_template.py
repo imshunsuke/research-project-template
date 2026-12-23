@@ -1,0 +1,236 @@
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+INIT = ROOT / "scripts/init_project.sh"
+WORKFLOW = ROOT / ".github/workflows/check.yml"
+CHECK_SCRIPT = ROOT / "scripts/check.sh"
+NOT_GIT_LINES = (
+    "当前目录不是 Git 仓库",
+    "需要先运行 git init，或者从模板初始化项目",
+    "当前检查因此没有继续执行",
+)
+
+
+def run(cmd, cwd=None, env=None):
+    return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True)
+
+
+class TemplateInitTests(unittest.TestCase):
+    def test_empty_directory_initialization_succeeds(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "empty-project"
+            result = run(
+                [str(INIT), str(dest), "--name", "Empty Research Project", "--slug", "empty-research-project"],
+                cwd=ROOT,
+            )
+            self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+            for relative in (
+                "README.md",
+                "AGENTS.md",
+                "docs/README.md",
+                "figures",
+                "scripts/check.sh",
+                "tests",
+                ".github/workflows/check.yml",
+                "obsidian.yaml",
+                ".obsidian/app.json",
+                "research/notes",
+                "research/literature/README.md",
+            ):
+                self.assertTrue((dest / relative).exists(), msg=relative)
+            self.assertFalse((dest / "notes").exists())
+            self.assertFalse((dest / "literature").exists())
+            self.assertTrue((dest / ".git").exists())
+
+    def test_init_rerun_does_not_overwrite_existing_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "rerun-project"
+            first = run(
+                [str(INIT), str(dest), "--name", "Rerun Project", "--slug", "rerun-project"],
+                cwd=ROOT,
+            )
+            self.assertEqual(first.returncode, 0, msg=first.stdout + first.stderr)
+            marker = dest / "README.md"
+            original = marker.read_text(encoding="utf-8")
+            marker.write_text(original + "\nUSER KEEP\n", encoding="utf-8")
+            custom = dest / "research/notes/custom.md"
+            custom.write_text("# Custom note\n", encoding="utf-8")
+            second = run(
+                [str(INIT), str(dest), "--name", "Rerun Project", "--slug", "rerun-project"],
+                cwd=ROOT,
+            )
+            self.assertEqual(second.returncode, 0, msg=second.stdout + second.stderr)
+            self.assertIn("USER KEEP", marker.read_text(encoding="utf-8"))
+            self.assertEqual(custom.read_text(encoding="utf-8"), "# Custom note\n")
+
+    def test_non_git_directory_reports_clear_message(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "nongit-project"
+            init = run(
+                [
+                    str(INIT),
+                    str(dest),
+                    "--name",
+                    "No Git Project",
+                    "--slug",
+                    "no-git-project",
+                    "--no-git-init",
+                ],
+                cwd=ROOT,
+            )
+            self.assertEqual(init.returncode, 0, msg=init.stdout + init.stderr)
+            self.assertFalse((dest / ".git").exists())
+            for line in NOT_GIT_LINES:
+                self.assertIn(line, init.stdout)
+            checkers = (
+                ["python3", "tools/lint/check_note_tree.py"],
+                ["python3", "tools/lint/check_links.py"],
+                ["python3", "tools/lint/check_directories.py"],
+                ["python3", "tools/lint/check_visual_sources.py", "--all"],
+                ["python3", "tools/lint/check_architecture.py"],
+                ["python3", "tools/lint/check_markdown_approval.py"],
+                ["bash", "scripts/check.sh", "--lint"],
+            )
+            for cmd in checkers:
+                result = run(cmd, cwd=dest)
+                combined = result.stdout + result.stderr
+                self.assertNotEqual(result.returncode, 0, msg=cmd)
+                self.assertNotIn("Traceback", combined)
+                self.assertNotIn("fatal: not a git repository", combined)
+                for line in NOT_GIT_LINES:
+                    self.assertIn(line, combined, msg=f"{cmd}: {combined}")
+
+
+class TemplateLinkAndNoteTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._temp = tempfile.TemporaryDirectory()
+        cls.project = Path(cls._temp.name) / "link-project"
+        result = run(
+            [str(INIT), str(cls.project), "--name", "Link Project", "--slug", "link-project"],
+            cwd=ROOT,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(result.stdout + result.stderr)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._temp.cleanup()
+
+    def _write(self, relative, content):
+        path = self.project / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_valid_markdown_link_passes(self):
+        readme = self.project / "docs/README.md"
+        original = readme.read_text(encoding="utf-8")
+        try:
+            readme.write_text(original + "\n[Literature](../research/literature/README.md)\n", encoding="utf-8")
+            result = run(["python3", "tools/lint/check_links.py"], cwd=self.project)
+            self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+            self.assertIn("OK:", result.stdout)
+        finally:
+            readme.write_text(original, encoding="utf-8")
+
+    def test_broken_markdown_link_fails(self):
+        readme = self.project / "docs/README.md"
+        original = readme.read_text(encoding="utf-8")
+        try:
+            readme.write_text(original + "\n[Missing](missing-note.md)\n", encoding="utf-8")
+            result = run(["python3", "tools/lint/check_links.py"], cwd=self.project)
+            combined = result.stdout + result.stderr
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("docs/README.md:", combined)
+            self.assertIn("broken Markdown link", combined)
+            self.assertIn("fix the link path", combined)
+        finally:
+            readme.write_text(original, encoding="utf-8")
+
+    def test_valid_image_link_passes(self):
+        image = self.project / "figures/ok.png"
+        image.write_bytes(
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0\x00\x00\x00\x03\x00\x01"
+            b"\x00\x05\xfe\xd4\xef\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+        readme = self.project / "docs/README.md"
+        original = readme.read_text(encoding="utf-8")
+        try:
+            readme.write_text(original + "\n![ok](../figures/ok.png)\n", encoding="utf-8")
+            result = run(["python3", "tools/lint/check_links.py"], cwd=self.project)
+            self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+        finally:
+            readme.write_text(original, encoding="utf-8")
+            if image.exists():
+                image.unlink()
+
+    def test_broken_image_link_fails(self):
+        readme = self.project / "docs/README.md"
+        original = readme.read_text(encoding="utf-8")
+        try:
+            readme.write_text(original + "\n![missing](../figures/missing.png)\n", encoding="utf-8")
+            result = run(["python3", "tools/lint/check_links.py"], cwd=self.project)
+            combined = result.stdout + result.stderr
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("docs/README.md:", combined)
+            self.assertIn("broken image link", combined)
+            self.assertIn("fix the image path", combined)
+        finally:
+            readme.write_text(original, encoding="utf-8")
+
+    def test_literature_and_note_errors_include_file_line_and_fix(self):
+        literature = self.project / "research/literature/README.md"
+        original_literature = literature.read_text(encoding="utf-8")
+        note = self.project / "research/notes/bad-note.md"
+        try:
+            literature.write_text(original_literature + "\nnot a literature entry\n", encoding="utf-8")
+            literature_result = run(["python3", "tools/lint/check_note_tree.py"], cwd=self.project)
+            literature_output = literature_result.stdout + literature_result.stderr
+            self.assertNotEqual(literature_result.returncode, 0)
+            self.assertRegex(literature_output, r"research/literature/README\.md:\d+:")
+            self.assertIn("invalid literature entry format", literature_output)
+            self.assertIn("use '- Author (YYYY-MM-DD). [Title](https://example.org)'", literature_output)
+
+            literature.write_text(original_literature, encoding="utf-8")
+            note.write_text("# Bad\n\n## References\n", encoding="utf-8")
+            note_result = run(["python3", "tools/lint/check_note_tree.py"], cwd=self.project)
+            note_output = note_result.stdout + note_result.stderr
+            self.assertNotEqual(note_result.returncode, 0)
+            self.assertIn("research/notes/bad-note.md:3:", note_output)
+            self.assertIn("bibliography heading is not allowed in notes", note_output)
+            self.assertIn("move references to research/literature/README.md", note_output)
+        finally:
+            literature.write_text(original_literature, encoding="utf-8")
+            if note.exists():
+                note.unlink()
+
+    def test_github_actions_commands_match_local_entry(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        check_script = CHECK_SCRIPT.read_text(encoding="utf-8")
+        generated_workflow = (ROOT / "template/.github/workflows/check.yml.jinja").read_text(encoding="utf-8")
+        generated_makefile = (ROOT / "template/Makefile.jinja").read_text(encoding="utf-8")
+        generated_check = (ROOT / "template/scripts/check.sh.jinja").read_text(encoding="utf-8")
+        self.assertIn("bash scripts/check.sh", workflow)
+        self.assertIn("uv python install 3.12", workflow)
+        self.assertIn("unittest discover -s tests", check_script)
+        self.assertIn("init_project.sh", check_script)
+        self.assertIn("bash scripts/check.sh", generated_workflow)
+        self.assertIn("bash scripts/check.sh", generated_makefile)
+        for command in (
+            "check_directories.py",
+            "check_links.py",
+            "check_note_tree.py",
+            "check_visual_sources.py",
+            "unittest discover -s tests",
+        ):
+            self.assertIn(command, generated_check)
+
+
+if __name__ == "__main__":
+    unittest.main()

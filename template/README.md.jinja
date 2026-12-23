@@ -11,6 +11,7 @@ Enable the repository commit hooks and run the full check suite:
 ```sh
 make hooks
 make check
+bash scripts/check.sh
 ```
 
 ## Cloud Workspace and GitHub Codespaces
@@ -20,7 +21,7 @@ make check
 
 ## Continuous Integration
 
-- **GitHub Actions** ([.github/workflows/check.yml](.github/workflows/check.yml)): complements Codespaces and `scripts/setup.sh` by running the repository lint checks and `unittest` suite non-interactively on every `push` and `pull_request` using Python `{{ python_min_version }}` and `uv`.
+- **GitHub Actions** ([.github/workflows/check.yml](.github/workflows/check.yml)): complements Codespaces and `scripts/setup.sh` by running `bash scripts/check.sh` non-interactively on every `push` and `pull_request` using Python `{{ python_min_version }}` and `uv`.
 - **GitLab CI** ([.gitlab-ci.yml](.gitlab-ci.yml)): retained for `merge_request_event` pipelines.
 
 ## Updating from the Template
@@ -51,12 +52,17 @@ Keep the following out of Git commits:
 - [experiments/1.2 Experiments.md](experiments/1.2%20Experiments.md): experiment index
 - [publications/papers/1.3 Papers.md](publications/papers/1.3%20Papers.md): paper index
 - [research/literature/README.md](research/literature/README.md): centralized literature index
+- [docs/README.md](docs/README.md): project documentation
+- [research/notes](research/notes): working research notes
 - [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json): GitHub Codespaces / Dev Container definition
 - [scripts/setup.sh](scripts/setup.sh): cloud workspace bootstrap script
+- [scripts/check.sh](scripts/check.sh): unified local and CI check entry
 - [.github/workflows/check.yml](.github/workflows/check.yml): GitHub Actions verification workflow
 - [.gitlab-ci.yml](.gitlab-ci.yml): GitLab CI merge request pipeline
 - `configs/`: YAML experiment configurations
-- `scripts/`: PEP 723 experiment entry points using `run_from_config` (and `setup.sh` bootstrap)
+- `figures/`: rendered figures and matching editable sources
+- `research/notes/`: working research notes
+- `scripts/`: PEP 723 experiment entry points using `run_from_config`, plus `setup.sh` and `check.sh`
 - `src/{{ package_name }}/`: core project Python package
 - `utils/`: shared low-level utilities
 - `tools/lint/`: repository-wide static checks

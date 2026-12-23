@@ -18,6 +18,7 @@ DEVCONTAINER = ROOT / ".devcontainer/devcontainer.json"
 SETUP_SCRIPT = ROOT / "scripts/setup.sh"
 GITHUB_WORKFLOW = ROOT / ".github/workflows/check.yml"
 GITLAB_CI = ROOT / ".gitlab-ci.yml"
+CHECK_SCRIPT = ROOT / "scripts/check.sh"
 EXPECTED_PYTHON = "{{ python_min_version }}"
 
 
@@ -198,17 +199,23 @@ class SetupAndCITests(unittest.TestCase):
 
         run_block = "\n".join(step.get("run", "") for step in steps if "run" in step)
         self.assertIn(EXPECTED_PYTHON, run_block)
+        self.assertIn("bash scripts/check.sh", run_block)
+        self.assertTrue(CHECK_SCRIPT.is_file())
+        check_text = CHECK_SCRIPT.read_text(encoding="utf-8")
         for required_check in (
             "check_markdown_approval.py",
             "check_directories.py",
             "check_architecture.py",
+            "check_links.py",
             "check_visual_sources.py",
             "check_note_tree.py",
             "check_comments.py",
             "check_graph.py --repository",
             "unittest discover -s tests",
         ):
-            self.assertIn(required_check, run_block)
+            self.assertIn(required_check, check_text)
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertIn("bash scripts/check.sh", makefile)
 
         for forbidden_wdm_check in (
             "check_benchmark",

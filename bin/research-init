@@ -8,11 +8,17 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 
 
 SLUG_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 PACKAGE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 PYTHON_VER_RE = re.compile(r"^3\.(1[0-9]|[0-9])$")
+NOT_GIT_REPOSITORY_MESSAGE = (
+    "当前目录不是 Git 仓库\n"
+    "需要先运行 git init，或者从模板初始化项目\n"
+    "当前检查因此没有继续执行"
+)
 
 
 def derive_slug(name):
@@ -30,6 +36,16 @@ def git_has_commits(repo_root):
         stderr=subprocess.DEVNULL,
     )
     return result.returncode == 0
+
+
+def is_git_repo(path):
+    probe = subprocess.run(
+        ["git", "rev-parse", "--is-inside-work-tree"],
+        cwd=path,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return probe.returncode == 0
 
 
 def git_identity_configured(repo_root):
@@ -50,6 +66,47 @@ def git_identity_configured(repo_root):
     return bool(name.stdout.strip()) and bool(email.stdout.strip())
 
 
+def looks_initialized(dest):
+    return (dest / ".copier-answers.yml").is_file() or (dest / "tools/lint/check_note_tree.py").is_file()
+
+
+def make_executable(path):
+    if path.is_file():
+        path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+
+def write_obsidian_local(dest, force=False):
+    obsidian = dest / ".obsidian"
+    obsidian.mkdir(exist_ok=True)
+    defaults = {
+        "app.json": "{}\n",
+        "appearance.json": "{}\n",
+        "core-plugins.json": "[]\n",
+    }
+    for name, content in defaults.items():
+        target = obsidian / name
+        if force or not target.exists():
+            target.write_text(content, encoding="utf-8")
+
+
+def merge_missing(source, dest):
+    created = []
+    for path in sorted(source.rglob("*")):
+        rel = path.relative_to(source)
+        if rel.parts and rel.parts[0] == ".git":
+            continue
+        target = dest / rel
+        if path.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+            continue
+        if target.exists():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+        created.append(rel.as_posix())
+    return created
+
+
 def initialize_git_repo(dest):
     if not (dest / ".git").exists():
         init = subprocess.run(["git", "init", "-b", "main"], cwd=dest, capture_output=True, text=True)
@@ -57,10 +114,8 @@ def initialize_git_repo(dest):
             subprocess.run(["git", "init"], cwd=dest, check=True)
     subprocess.run(["git", "config", "--local", "core.hooksPath", ".githooks"], cwd=dest, check=True)
 
-    for rel_path in (".githooks/pre-commit", "scripts/setup.sh"):
-        executable = dest / rel_path
-        if executable.is_file():
-            executable.chmod(executable.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    for rel_path in (".githooks/pre-commit", "scripts/setup.sh", "scripts/check.sh"):
+        make_executable(dest / rel_path)
 
     if not git_has_commits(dest):
         subprocess.run(["git", "add", "-A"], cwd=dest, check=True)
@@ -71,12 +126,59 @@ def initialize_git_repo(dest):
         subprocess.run(cmd, cwd=dest, check=True)
 
 
+def report_git_status(dest):
+    if is_git_repo(dest):
+        branch = subprocess.run(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=dest,
+            capture_output=True,
+            text=True,
+        )
+        status = subprocess.run(
+            ["git", "status", "--short"],
+            cwd=dest,
+            capture_output=True,
+            text=True,
+        )
+        print(f"Git repository: yes ({dest})")
+        if branch.returncode == 0:
+            print(f"Git branch: {branch.stdout.strip()}")
+        if status.stdout.strip():
+            print("Git status: working tree has changes")
+        else:
+            print("Git status: clean")
+        return True
+    print(NOT_GIT_REPOSITORY_MESSAGE)
+    return False
+
+
+def copier_copy(template_root, dest, data, force, interactive, vcs_ref):
+    cmd = ["uvx", "copier", "copy"]
+    if force:
+        cmd.append("--overwrite")
+    if not interactive:
+        cmd.append("--defaults")
+    if vcs_ref:
+        cmd.extend(["--vcs-ref", vcs_ref])
+    for key, value in data.items():
+        cmd.extend(["--data", f"{key}={value}"])
+    cmd.extend([str(template_root), str(dest)])
+    result = subprocess.run(cmd)
+    if result.returncode != 0:
+        sys.exit(f"Error: copier copy failed with exit code {result.returncode}.")
+
+
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         prog="research-init",
         description="Create a new research project from the Copier template.",
     )
-    parser.add_argument("destination", help="Target directory for the generated project.")
+    parser.add_argument(
+        "destination",
+        nargs="?",
+        default=".",
+        help="Target directory for the generated project (default: current directory).",
+    )
     parser.add_argument("-n", "--name", help="Human-readable project name (e.g. 'My Research Project').")
     parser.add_argument("-s", "--slug", help="Kebab-case project slug (derived from --name if omitted).")
     parser.add_argument("--package-name", help="Python package name under src/ (derived from slug if omitted).")
@@ -92,7 +194,7 @@ def parse_args(argv):
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Allow writing into an existing non-empty destination directory.",
+        help="Allow overwriting existing template files in the destination directory.",
     )
     parser.add_argument(
         "--no-git-init",
@@ -124,15 +226,19 @@ def main(argv=None):
             f"Error: destination {dest} overlaps with template repository {template_root}.\n"
             "Choose a separate target directory outside the template repository."
         )
-    if dest.exists():
-        if not dest.is_dir():
-            sys.exit(f"Error: destination {dest} exists and is not a directory.")
-        if any(dest.iterdir()) and not args.force:
-            sys.exit(
-                f"Error: destination directory {dest} is not empty.\n"
-                "Choose an empty/new directory or pass --force to allow overwriting."
-            )
+    dest.mkdir(parents=True, exist_ok=True)
+    if not dest.is_dir():
+        sys.exit(f"Error: destination {dest} exists and is not a directory.")
 
+    existing = [path for path in dest.iterdir() if path.name != ".git"]
+    rerun = bool(existing) and looks_initialized(dest) and not args.force
+    if existing and not looks_initialized(dest) and not args.force:
+        sys.exit(
+            f"Error: destination directory {dest} is not empty.\n"
+            "Choose an empty/new directory or pass --force to allow overwriting."
+        )
+
+    default_name = dest.name.replace("-", " ").replace("_", " ").strip() or "Research Project"
     data = {}
     if args.name is not None:
         name = args.name.strip()
@@ -141,6 +247,10 @@ def main(argv=None):
         data["project_name"] = name
         if args.slug is None:
             data["project_slug"] = derive_slug(name)
+    elif not args.interactive:
+        data["project_name"] = default_name
+        if args.slug is None:
+            data["project_slug"] = derive_slug(default_name)
 
     if args.slug is not None:
         if not SLUG_RE.fullmatch(args.slug):
@@ -170,23 +280,26 @@ def main(argv=None):
             )
         data["python_min_version"] = args.python_version
 
-    cmd = ["uvx", "copier", "copy"]
-    if args.force:
-        cmd.append("--overwrite")
-    if not args.interactive and "project_name" in data:
-        cmd.append("--defaults")
-    if args.vcs_ref:
-        cmd.extend(["--vcs-ref", args.vcs_ref])
-    for key, value in data.items():
-        cmd.extend(["--data", f"{key}={value}"])
-    cmd.extend([str(template_root), str(dest)])
+    if rerun:
+        with tempfile.TemporaryDirectory() as temp:
+            generated = Path(temp) / "generated"
+            copier_copy(template_root, generated, data, False, args.interactive, args.vcs_ref)
+            created = merge_missing(generated, dest)
+        print(f"Re-ran initialization at {dest} without overwriting existing files")
+        if created:
+            print("Added missing files:")
+            for item in created:
+                print(f"  {item}")
+    else:
+        copier_copy(template_root, dest, data, args.force, args.interactive, args.vcs_ref)
 
-    result = subprocess.run(cmd)
-    if result.returncode != 0:
-        sys.exit(f"Error: copier copy failed with exit code {result.returncode}.")
+    write_obsidian_local(dest, force=args.force)
+    for rel_path in (".githooks/pre-commit", "scripts/setup.sh", "scripts/check.sh"):
+        make_executable(dest / rel_path)
 
     if not args.no_git_init:
         initialize_git_repo(dest)
+    report_git_status(dest)
 
     print(f"Initialized research project at {dest}")
     print("Next steps:")

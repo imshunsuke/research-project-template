@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+die() {
+    printf 'Error: %s\n' "$1" >&2
+    printf 'Fix: %s\n' "$2" >&2
+    exit 1
+}
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${script_dir}/.." && pwd)"
+cd "${repo_root}"
+
+mode="${1:-all}"
+python_bin="${PYTHON:-python3}"
+python_version="{{ python_min_version }}"
+
+run_python() {
+    if command -v uv >/dev/null 2>&1; then
+        uv run --no-project --python "${python_version}" --with-requirements tools/lint/ci-requirements.txt python "$@"
+    else
+        "${python_bin}" "$@"
+    fi
+}
+
+run_comment_check() {
+    if command -v uv >/dev/null 2>&1; then
+        uv run --no-project --python "${python_version}" --with-requirements tools/lint/comment-requirements.txt python tools/lint/check_comments.py
+    else
+        "${python_bin}" tools/lint/check_comments.py
+    fi
+}
+
+require_git() {
+    if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        return 0
+    fi
+    printf '%s\n' "当前目录不是 Git 仓库" >&2
+    printf '%s\n' "需要先运行 git init，或者从模板初始化项目" >&2
+    printf '%s\n' "当前检查因此没有继续执行" >&2
+    exit 1
+}
+
+run_lint() {
+    require_git
+    run_python tools/lint/check_markdown_approval.py || die "Markdown approval check failed" "register new Markdown paths in .git/info/approved-markdown-paths after explicit approval, then re-run make lint"
+    run_python tools/lint/check_directories.py || die "directory boundary check failed" "register the directory in tools/lint/allowed-directories.txt or remove it, then re-run make lint"
+    run_python tools/lint/check_architecture.py || die "architecture check failed" "keep Python modules in the documented layers and re-run make lint"
+    run_python tools/lint/check_links.py || die "Markdown, image, or attachment link check failed" "fix the reported path and re-run python3 tools/lint/check_links.py"
+    run_python tools/lint/check_visual_sources.py --all || die "figure and table source check failed" "add a matching .tex source or restore the missing rendered file, then re-run make lint"
+    run_python tools/lint/check_note_tree.py || die "note tree or literature check failed" "fix the reported note or literature line and re-run python3 tools/lint/check_note_tree.py"
+    run_comment_check || die "comment check failed" "remove prohibited comments or install comment-requirements.txt, then re-run make lint"
+    if [ -f .obsidian/graph.json ]; then
+        run_python tools/lint/check_graph.py || die "Obsidian graph check failed" "update obsidian.yaml or tools/lint/graph-nodes.txt, then re-run make lint"
+    else
+        run_python tools/lint/check_graph.py --repository || die "Obsidian repository check failed" "restore obsidian.yaml, keep /.obsidian/ gitignored, and re-run make lint"
+    fi
+    if command -v bash >/dev/null 2>&1; then
+        bash -n scripts/setup.sh || die "scripts/setup.sh has invalid shell syntax" "fix the reported shell syntax and re-run bash -n scripts/setup.sh"
+        bash -n scripts/check.sh || die "scripts/check.sh has invalid shell syntax" "fix the reported shell syntax and re-run bash -n scripts/check.sh"
+        if [ -f .githooks/pre-commit ]; then
+            bash -n .githooks/pre-commit || die ".githooks/pre-commit has invalid shell syntax" "fix the hook syntax and re-run bash -n .githooks/pre-commit"
+        fi
+    fi
+    run_python -m compileall -q src utils tools tests scripts || die "Python compile check failed" "fix the reported syntax error and re-run python3 -m compileall src utils tools tests scripts"
+}
+
+run_tests() {
+    require_git
+    run_python -m unittest discover -s tests || die "unit tests failed" "fix the failing test and re-run make test"
+}
+
+case "${mode}" in
+    --lint|lint)
+        run_lint
+        ;;
+    --test|test)
+        run_tests
+        ;;
+    --help|-h)
+        printf 'Usage: scripts/check.sh [--lint|--test]\n'
+        ;;
+    all|"")
+        run_lint
+        run_tests
+        ;;
+    *)
+        die "unexpected argument '${mode}'" "run 'scripts/check.sh --help' for usage"
+        ;;
+esac

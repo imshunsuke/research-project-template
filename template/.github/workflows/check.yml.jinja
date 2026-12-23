@@ -22,20 +22,26 @@ jobs:
           enable-cache: true
 
       - name: Install Python {{ python_min_version }}
-        run: uv python install {{ python_min_version }}
+        run: |
+          uv python install {{ python_min_version }} || {
+            echo "Failed to install Python {{ python_min_version }}."
+            echo "Fix: confirm uv is available on the runner and retry the workflow."
+            exit 1
+          }
 
       - name: Install project and check dependencies
         run: |
           uv venv --allow-existing --python {{ python_min_version }} .venv
-          uv pip install --python .venv/bin/python -r tools/lint/ci-requirements.txt
+          uv pip install --python .venv/bin/python -r tools/lint/ci-requirements.txt || {
+            echo "Failed to install check dependencies from tools/lint/ci-requirements.txt."
+            echo "Fix: run 'uv pip install -r tools/lint/ci-requirements.txt' locally and commit any requirement updates."
+            exit 1
+          }
 
       - name: Run repository checks and tests
         run: |
-          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_markdown_approval.py
-          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_directories.py
-          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_architecture.py
-          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_visual_sources.py --all
-          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_note_tree.py
-          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/comment-requirements.txt python tools/lint/check_comments.py
-          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python tools/lint/check_graph.py --repository
-          uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/ci-requirements.txt python -m unittest discover -s tests
+          bash scripts/check.sh || {
+            echo "Repository checks failed."
+            echo "Fix: run 'make check' locally, correct the reported files, and push again."
+            exit 1
+          }

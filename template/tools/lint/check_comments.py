@@ -10,6 +10,11 @@ import tokenize
 import tomllib
 from pathlib import Path
 
+if __package__:
+    from .git_paths import ensure_git_repo
+else:
+    from git_paths import ensure_git_repo
+
 
 ROOT = Path(__file__).resolve().parents[2]
 LANGUAGES = {
@@ -173,7 +178,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
     failed = False
     try:
+        ensure_git_repo(ROOT)
         sources = list(staged_sources() if args.staged else worktree_sources())
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    try:
         for path, data in sources:
             for line in comment_lines(path, data):
                 print(

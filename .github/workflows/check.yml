@@ -1,0 +1,46 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12
+        run: |
+          uv python install 3.12 || {
+            echo "Failed to install Python 3.12."
+            echo "Fix: confirm uv is available on the runner and retry the workflow."
+            exit 1
+          }
+
+      - name: Confirm Copier is available
+        run: |
+          uvx copier --version || {
+            echo "Failed to install or run Copier through uvx."
+            echo "Fix: install uv from https://docs.astral.sh/uv/ and retry."
+            exit 1
+          }
+
+      - name: Run template checks, tests, and empty project initialization
+        run: |
+          bash scripts/check.sh || {
+            echo "Template checks failed."
+            echo "Fix: run 'make check' locally, correct the reported files, and push again."
+            exit 1
+          }

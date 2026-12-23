@@ -6,7 +6,11 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import yaml
+
+if __package__:
+    from .git_paths import ensure_git_repo
+else:
+    from git_paths import ensure_git_repo
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,10 +52,7 @@ def graph_paths(allowlist=None, root=None):
         )
     paths = allowlist_path.read_text(encoding="utf-8").splitlines()
     if not paths:
-        raise ValueError(
-            f"{allowlist_path}:1: graph allowlist is empty; "
-            f"add repository-relative file paths to {allowlist_path.name}"
-        )
+        return []
     seen = {}
     errors = []
     for lineno, name in enumerate(paths, 1):
@@ -81,6 +82,8 @@ def graph_paths(allowlist=None, root=None):
 
 def graph_search(paths):
     """Build the Obsidian global graph search filter matching paths."""
+    if not paths:
+        return "path:/^$/"
     escaped = [re.sub(r"([\\.^$|?*+()\[\]{}/])", r"\\\1", path) for path in paths]
     return "path:/^(?:" + "|".join(escaped) + ")$/"
 
@@ -96,6 +99,7 @@ def check(options, paths):
 def check_repository(root=None):
     """Verify .obsidian/ is ignored by Git and contains zero tracked files."""
     repo_root = ROOT if root is None else root
+    ensure_git_repo(repo_root)
     tracked = subprocess.check_output(["git", "ls-files", "--", ".obsidian"], cwd=repo_root)
     if tracked:
         first = os.fsdecode(tracked.splitlines()[0])
@@ -130,6 +134,14 @@ def check_config(config_path=None, allowlist_path=None, root=None):
             f"restore {cfg_path.name} at the repository root"
         )
     raw = cfg_path.read_text(encoding="utf-8")
+    try:
+        import yaml
+    except ImportError as error:
+        raise ValueError(
+            "tools/lint/ci-requirements.txt:1: missing PyYAML; "
+            "run with 'uv run --no-project --with-requirements tools/lint/ci-requirements.txt "
+            "python tools/lint/check_graph.py --repository' or install PyYAML"
+        ) from error
     try:
         root_node = yaml.compose(raw)
         config = yaml.safe_load(raw)
@@ -339,6 +351,7 @@ def main(argv=None):
     modes.add_argument("--apply", action="store_true", help="apply the allowlist to the open local graph")
     args = parser.parse_args(argv)
     try:
+        ensure_git_repo(ROOT)
         paths = graph_paths()
         check_repository()
         config = check_config()

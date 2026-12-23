@@ -48,9 +48,9 @@ class GraphLintTests(unittest.TestCase):
             root = Path(temp)
             allowlist, graph, config = self.init_repo_without_obsidian(root)
             (root / "1 Root.md").write_text("# Root\n", encoding="utf-8")
-            (root / "notes").mkdir()
-            (root / "notes/1.1 Child.md").write_text("# Child\n", encoding="utf-8")
-            allowlist.write_text("1 Root.md\nnotes/1.1 Child.md\n", encoding="utf-8")
+            (root / "research/notes").mkdir(parents=True)
+            (root / "research/notes/1.1 Child.md").write_text("# Child\n", encoding="utf-8")
+            allowlist.write_text("1 Root.md\nresearch/notes/1.1 Child.md\n", encoding="utf-8")
 
             out = io.StringIO()
             with patch.object(check_graph, "ROOT", root), \

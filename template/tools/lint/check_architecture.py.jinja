@@ -10,8 +10,10 @@ import sys
 
 if __package__:
     from .experiment_entry import FORBIDDEN_CLI_PACKAGES, check_entry, script_marker_lineno
+    from .git_paths import ensure_git_repo
 else:
     from experiment_entry import FORBIDDEN_CLI_PACKAGES, check_entry, script_marker_lineno
+    from git_paths import ensure_git_repo
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,13 +25,14 @@ LAYERS = {
     "scripts": {PACKAGE_NAME, "utils", "tools"},
     "tests": {PACKAGE_NAME, "utils", "tools", "tests"},
 }
-NON_PYTHON_DIRS = {"research", "publications", ".devcontainer", ".githooks", ".github", "configs", "datasets", "experiments"}
-ALLOWED_NON_PYTHON_FILES = {Path("scripts/setup.sh")}
+NON_PYTHON_DIRS = {"research", "publications", "docs", "figures", ".devcontainer", ".githooks", ".github", "configs", "datasets", "experiments"}
+ALLOWED_NON_PYTHON_FILES = {Path("scripts/setup.sh"), Path("scripts/check.sh")}
 
 
 def sources(staged, root=None):
     """Yield (relative_path, source_text) pairs for Python modules to validate."""
     repo_root = ROOT if root is None else root
+    ensure_git_repo(repo_root)
     flags = ["--stage"] if staged else ["--cached", "--others", "--exclude-standard"]
     output = subprocess.check_output(["git", "ls-files", "-z", *flags], cwd=repo_root)
     for record in sorted(set(output.split(b"\0")) - {b""}):
@@ -207,6 +210,8 @@ def main(argv=None):
         count = validate(sources(args.staged))
     except (ValueError, SyntaxError, ImportError) as error:
         sys.exit(str(error))
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.stderr.decode("utf-8", "replace") if isinstance(error.stderr, bytes) else (error.stderr or str(error)))
     print(f"OK: {count} Python modules, no forbidden dependencies or cycles")
 
 

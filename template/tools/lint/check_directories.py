@@ -4,6 +4,11 @@ from pathlib import Path
 import subprocess
 import sys
 
+if __package__:
+    from .git_paths import ensure_git_repo
+else:
+    from git_paths import ensure_git_repo
+
 
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWLIST = ROOT / "tools/lint/allowed-directories.txt"
@@ -44,6 +49,7 @@ def load_allowlist(allowlist_path=None):
 def project_directories(root=None):
     """Collect all non-ignored directories and submodules under the repository root."""
     repo_root = ROOT if root is None else root
+    ensure_git_repo(repo_root)
     try:
         index = subprocess.check_output(
             ["git", "ls-files", "--stage", "-z"],

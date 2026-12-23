@@ -2,6 +2,8 @@
 
 Reusable [Copier](https://copier.readthedocs.io/) template extracting project-agnostic engineering guardrails from WDM into a clean research repository baseline.
 
+Copier is used so generated projects can later run `uvx copier update --defaults`. First-time initialization does not require Copier flags.
+
 ## Prerequisites
 
 - Git
@@ -10,11 +12,13 @@ Reusable [Copier](https://copier.readthedocs.io/) template extracting project-ag
 
 ## Create a New Project
 
-From this repository (or any directory using the path to this script):
+From this repository:
 
 ```sh
-./bin/research-init /path/to/my-project --name "My Research Project" --slug my-research-project
+./scripts/init_project.sh /path/to/my-project --name "My Research Project" --slug my-research-project
 ```
+
+`./bin/research-init` is the same initializer. If the destination is omitted, the current directory is used.
 
 Optional flags:
 
@@ -22,13 +26,15 @@ Optional flags:
 - `--description "Short description"`
 - `--python-version 3.12`
 - `--interactive` (prompt for Copier answers interactively)
-- `--force` (allow copying into an existing non-empty directory)
+- `--force` (overwrite existing template files in a non-empty directory)
 - `--no-git-init` (skip `git init`, hook setup, and initial baseline commit)
+
+Re-running the initializer fills missing files and does not overwrite existing files unless `--force` is passed.
 
 You can also invoke Copier directly:
 
 ```sh
-uvx copier copy ~/Projects/research-project-template /path/to/my-project
+uvx copier copy /path/to/research-project-template /path/to/my-project
 ```
 
 ## Update an Existing Project
@@ -47,8 +53,11 @@ Generated projects include rebuildable cloud workspace, bootstrap, and CI defini
 
 - `.devcontainer/devcontainer.json`: GitHub Codespaces / Dev Container definition using `mcr.microsoft.com/devcontainers/python:<python_min_version>` (default `3.12`) and the `uv` feature; automatically invokes `bash scripts/setup.sh` via `postCreateCommand` when the container is created
 - `scripts/setup.sh`: shared idempotent workspace bootstrap invoked by Codespaces (`postCreateCommand`) and usable manually in any fresh cloud or local checkout; checks or installs `uv`, ensures the target Python version and `.venv` dependencies from `tools/lint/ci-requirements.txt`, configures Git hooks, and runs `make check`
-- `.github/workflows/check.yml`: GitHub Actions CI workflow running on `push` and `pull_request` with Python `3.12` (or configured `python_min_version`) and `uv`, non-interactively enforcing the same repository lint checks and `unittest` suite on remote commits and PRs that Codespaces + `scripts/setup.sh` prepare interactively
+- `scripts/check.sh`: unified local and CI entry for structure, link, literature, note, figure, lint, and test checks
+- `.github/workflows/check.yml`: GitHub Actions CI workflow running on `push` and `pull_request` with Python `3.12` (or configured `python_min_version`) and `uv`, executing the same `bash scripts/check.sh` entry used locally
 - `.gitlab-ci.yml`: retained for GitLab `merge_request_event` pipelines
+
+The template repository itself also runs `.github/workflows/check.yml` on `push` and `pull_request`. That workflow installs Python `3.12`, confirms Copier is available, and executes `bash scripts/check.sh`.
 
 ## What Does Not Go Into Git
 
@@ -68,17 +77,37 @@ Run inside a generated project:
 make lint
 make test
 make check
+bash scripts/check.sh
 ```
 
 Or run individual checks:
 
 - `python3 tools/lint/check_directories.py` — directory allowlist (`tools/lint/allowed-directories.txt`)
-- `python3 tools/lint/check_note_tree.py` — numbered note hierarchy, local Markdown links, literature index ordering, and no bibliography headings inside `research/notes/`
+- `python3 tools/lint/check_links.py` — Markdown internal links plus image and attachment links
+- `python3 tools/lint/check_note_tree.py` — numbered note hierarchy, local Markdown links, literature index ordering, and no bibliography headings inside notes
 - `python3 tools/lint/check_visual_sources.py` — rendered figures/tables/PDFs paired with editable `.tex` sources and booktabs/caption checks (excluding `research/literature/*.pdf`)
 - `python3 tools/lint/check_graph.py --repository` — `obsidian.yaml` schema, pinned `revision`, `tools/lint/graph-nodes.txt` integrity, and `.obsidian/` Git isolation
 - `python3 tools/lint/check_architecture.py` — Python package layer boundaries (`utils` -> `src/<pkg>` -> `tools` -> `scripts`/`tests`), no `sys.path`/`PYTHONPATH` hacks, no import cycles
 - `uv run --no-project --python 3.12 --with-requirements tools/lint/comment-requirements.txt python tools/lint/check_comments.py` — prohibits code comments (except shebangs and PEP 723 script metadata)
 - `python3 tools/lint/check_markdown_approval.py` — requires explicit approval for newly added Markdown paths
+
+If a check is run outside a Git repository, it stops with:
+
+```
+当前目录不是 Git 仓库
+需要先运行 git init，或者从模板初始化项目
+当前检查因此没有继续执行
+```
+
+## Template Repository Checks
+
+Run in this template repository:
+
+```sh
+make check
+```
+
+This lints the template, runs template tests, initializes an empty project in a temporary directory, and runs the generated project's `scripts/check.sh`.
 
 ## What Was Excluded (Project-Specific Rules)
 

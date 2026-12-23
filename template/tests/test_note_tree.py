@@ -37,6 +37,15 @@ class NoteTreeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r"README\.md:1: broken local link"):
                 check_note_tree.check(staged=False, root=root)
 
+    def test_empty_project_without_numbered_notes_passes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "README.md").write_text("# Empty project\n", encoding="utf-8")
+            subprocess.run(["git", "add", "README.md"], cwd=root, check=True)
+            with redirect_stdout(io.StringIO()):
+                check_note_tree.check(staged=False, root=root)
+
     def test_literature_index_requires_descending_dates_and_unique_urls(self):
         ordered = (
             "# 文献索引\n\n## 论文\n\n"

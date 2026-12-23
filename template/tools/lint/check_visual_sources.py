@@ -939,6 +939,11 @@ def _has_head(repo_root):
 def check(base, revision, root=None, check_all=False):
     """Return sorted error strings for visual assets lacking editable LaTeX sources."""
     repo_root = ROOT if root is None else root
+    if __package__:
+        from .git_paths import ensure_git_repo
+    else:
+        from git_paths import ensure_git_repo
+    ensure_git_repo(repo_root)
     if revision and revision != ":":
         files = paths("ls-tree", "-rz", "--name-only", revision, cwd=repo_root)
     else:
@@ -1121,7 +1126,10 @@ if __name__ == "__main__":
     else:
         baseline = "HEAD" if _has_head(ROOT) else EMPTY_TREE
         target = ":" if options.staged else None
-    failures = check(baseline, target, check_all=options.all)
+    try:
+        failures = check(baseline, target, check_all=options.all)
+    except ValueError as error:
+        sys.exit(str(error))
     if failures:
         sys.exit("\n".join(failures))
     print("OK: changed figures and tables have editable LaTeX sources")

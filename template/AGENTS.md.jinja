@@ -14,19 +14,24 @@ Run repository checks and tests with:
 
 ```sh
 make check
+bash scripts/check.sh
 ```
 
 - **Codespaces / Dev Containers** ([.devcontainer/devcontainer.json](.devcontainer/devcontainer.json)) launch a Python `{{ python_min_version }}` container with `uv` and automatically invoke [scripts/setup.sh](scripts/setup.sh) via `postCreateCommand`.
 - **[scripts/setup.sh](scripts/setup.sh)** is the idempotent workspace bootstrap script shared by Codespaces and fresh manual/cloud clones (`uv`, Python `{{ python_min_version }}`, `.venv`, `.githooks`, and `make check`).
-- **GitHub Actions** ([.github/workflows/check.yml](.github/workflows/check.yml)) enforces the repository lint checks and `unittest` suite on `push` and `pull_request`, while **GitLab CI** ([.gitlab-ci.yml](.gitlab-ci.yml)) is retained for `merge_request_event` pipelines.
+- **GitHub Actions** ([.github/workflows/check.yml](.github/workflows/check.yml)) runs `bash scripts/check.sh` on `push` and `pull_request`, while **GitLab CI** ([.gitlab-ci.yml](.gitlab-ci.yml)) is retained for `merge_request_event` pipelines.
 
 ## Directory Boundaries
 
 - `utils/`: shared helper utilities with no dependency on `{{ package_name }}`, `tools`, `scripts`, or `tests`.
 - `src/{{ package_name }}/`: core research library code; may import `utils` only.
 - `tools/`: standalone CLI tools and repository linters under `tools/lint/`.
-- `scripts/`: experiment entry points declaring PEP 723 metadata and calling `run_from_config` from `{{ package_name }}.config`, plus `scripts/setup.sh` for workspace bootstrap.
+- `scripts/`: experiment entry points declaring PEP 723 metadata and calling `run_from_config` from `{{ package_name }}.config`, plus `scripts/setup.sh` for workspace bootstrap and `scripts/check.sh` for repository checks.
 - `configs/`: named YAML experiment configurations.
+- `docs/`: project documentation that is outside the numbered note tree.
+- `figures/`: rendered figures and matching editable sources.
+- `research/notes/`: working research notes.
+- `research/literature/`: literature index.
 - `datasets/`, `experiments/`, `publications/`, `research/`: research records, figures, papers, and notes.
 
 Register any new directory in [tools/lint/allowed-directories.txt](tools/lint/allowed-directories.txt) and verify with `python3 tools/lint/check_directories.py`.
@@ -41,4 +46,5 @@ Register any new directory in [tools/lint/allowed-directories.txt](tools/lint/al
 
 - Author new or redrawn figures and tables as editable `.tex` sources in the same directory and stem as their rendered `.pdf`/image output (`tools/lint/check_visual_sources.py`).
 - Place all bibliographies in [research/literature/README.md](research/literature/README.md), ordered by descending date without duplicate URLs (`tools/lint/check_note_tree.py`).
+- Check Markdown, image, and attachment links with `python3 tools/lint/check_links.py`.
 - New Markdown paths require explicit approval registered in `git rev-parse --git-path info/approved-markdown-paths` locally or `APPROVED_MARKDOWN_PATHS_FILE` in CI (`tools/lint/check_markdown_approval.py`).

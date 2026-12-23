@@ -69,9 +69,9 @@ class DirectoryAndApprovalTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("Traceback", result.stdout)
             self.assertNotIn("Traceback", result.stderr)
-            self.assertIn("not a Git repository", result.stderr)
-            self.assertIn("git init", result.stderr)
-            self.assertIn("--no-git-init", result.stderr)
+            self.assertIn("当前目录不是 Git 仓库", result.stderr)
+            self.assertIn("需要先运行 git init，或者从模板初始化项目", result.stderr)
+            self.assertIn("当前检查因此没有继续执行", result.stderr)
 
     def test_markdown_approval_preserves_real_git_errors(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -92,8 +92,8 @@ class DirectoryAndApprovalTests(unittest.TestCase):
                 text=True,
             )
             self.assertNotEqual(bad_rev.returncode, 0)
-            self.assertNotIn("current directory is not a Git repository", bad_rev.stderr)
-            self.assertNotIn("--no-git-init", bad_rev.stderr)
+            self.assertNotIn("当前目录不是 Git 仓库", bad_rev.stderr)
+            self.assertNotIn("当前检查因此没有继续执行", bad_rev.stderr)
             self.assertIn("bad object", bad_rev.stderr)
 
             (root / ".git/HEAD").write_text("corrupt\n", encoding="utf-8")
@@ -104,8 +104,8 @@ class DirectoryAndApprovalTests(unittest.TestCase):
                 text=True,
             )
             self.assertNotEqual(corrupt.returncode, 0)
-            self.assertNotIn("current directory is not a Git repository", corrupt.stderr)
-            self.assertNotIn("--no-git-init", corrupt.stderr)
+            self.assertNotIn("当前目录不是 Git 仓库", corrupt.stderr)
+            self.assertNotIn("当前检查因此没有继续执行", corrupt.stderr)
 
 
 if __name__ == "__main__":
