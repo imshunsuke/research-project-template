@@ -41,8 +41,17 @@ class TemplateInitTests(unittest.TestCase):
                 ".obsidian/app.json",
                 "research/notes",
                 "research/literature/README.md",
+                "research/explorations",
+                "research/reproductions",
+                "tmp",
             ):
                 self.assertTrue((dest / relative).exists(), msg=relative)
+            tracked = run(["git", "ls-files", "--", "research", "tmp"], cwd=dest)
+            self.assertEqual(tracked.returncode, 0, msg=tracked.stderr)
+            paths = tracked.stdout.splitlines()
+            for archive in ("research/explorations/", "research/reproductions/"):
+                self.assertTrue(any(path.startswith(archive) for path in paths), msg=archive)
+            self.assertFalse(any(path.startswith("tmp/") for path in paths), msg=paths)
             self.assertFalse((dest / "notes").exists())
             self.assertFalse((dest / "literature").exists())
             self.assertTrue((dest / ".git").exists())

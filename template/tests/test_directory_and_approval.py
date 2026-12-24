@@ -15,6 +15,35 @@ class DirectoryAndApprovalTests(unittest.TestCase):
     def test_repository_directories_pass(self):
         self.assertEqual(check_directories.check(), [])
 
+    def test_research_archives_are_registered_and_visible_to_git(self):
+        approved = check_directories.load_allowlist()
+        for path in ("research/explorations", "research/reproductions"):
+            with self.subTest(path=path):
+                self.assertIn(path, approved)
+                self.assertTrue((check_directories.ROOT / path).is_dir())
+                self.assertTrue(
+                    git_paths.paths("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", path)
+                )
+
+    def test_only_root_tmp_is_ignored(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            shutil.copy2(check_directories.ROOT / ".gitignore", root)
+            scratch = root / "tmp/run/output.json"
+            scratch.parent.mkdir(parents=True)
+            scratch.touch()
+            ignored = subprocess.run(
+                ["git", "-c", f"core.excludesFile={os.devnull}", "check-ignore",
+                 "tmp/run/output.json", "src/tmp/data.json"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(ignored.returncode, 0, msg=ignored.stderr)
+            self.assertEqual(ignored.stdout.splitlines(), ["tmp/run/output.json"])
+            self.assertEqual(check_directories.project_directories(root), set())
+
     def test_unapproved_directory_reports_allowlist_line_and_fix(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

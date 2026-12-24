@@ -2,6 +2,8 @@
 
 This repository is the Copier template used to create research projects. GitHub is the source of truth.
 
+Codex changes to this template go through a pull request from a dedicated branch based on the latest `origin/main`. Keep concurrent work by other contributors out of the branch and leave merging to the reviewer.
+
 The default README is Chinese in `README.md`. The English version is `README.en.md`. Generated projects use the same pair.
 
 ## Initialize a project
@@ -26,8 +28,11 @@ These commands lint the template, run template tests, initialize an empty projec
 Generated projects keep research records out of the repository root:
 
 - `docs/`: documentation
-- `research/notes/`: working notes
+- `research/notes/`: summaries and comparisons of prior work
 - `research/literature/`: literature index
-- `figures/`, `publications/`, `experiments/`: figures, papers, and experiment records
+- `research/reproductions/<project>/`: attempts to reproduce others' results
+- `research/explorations/<topic>/<study>/`: small trials of new ideas
+- `figures/`, `publications/`, `experiments/`: figures, papers, and formal experiment records
+- `tmp/`: disposable files ignored by Git in generated projects
 - `scripts/`, `tests/`, `tools/lint/`: automation and checks
 - `obsidian.yaml` plus local gitignored `.obsidian/`: Obsidian configuration

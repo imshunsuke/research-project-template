@@ -39,6 +39,10 @@ You can also invoke Copier directly:
 uvx copier copy /path/to/research-project-template /path/to/my-project
 ```
 
+## Research directories
+
+Use `research/notes/` to review prior work, `research/reproductions/<project>/` to reproduce others' results, and `research/explorations/<topic>/<study>/` to try out new ideas. Completed explorations can remain in place. Register formal tests of a hypothesis in `experiments/`.
+
 ## Update an Existing Project
 
 Generated projects store template provenance in `.copier-answers.yml`. From inside the generated Git repository (with a clean working tree):
@@ -67,6 +71,7 @@ Generated projects keep environment-local and heavy/sensitive artifacts out of G
 
 - `.venv/` and Python caches (`__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`)
 - `.obsidian/` (local Obsidian workspace state; shared settings live in `obsidian.yaml`)
+- `tmp/` at the project root for disposable files. Copier creates it during generation and `scripts/setup.sh` restores it after cloning.
 - Credentials, API keys, and `.env` secrets
 - Raw datasets, model weights, and experiment tracking outputs (`mlruns/`, `mlartifacts/`)
 - OS metadata (`.DS_Store`)

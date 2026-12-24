@@ -42,9 +42,19 @@ Copier 会基于 `.copier-answers.yml` 做三方合并，因此 `configs/*.yaml`
 
 - `.venv/`、构建产物和工具缓存（`__pycache__/`、`.pytest_cache/`、`.ruff_cache/`、`.mypy_cache/`）
 - `.obsidian/` 本地工作区文件（共享设置放在 `obsidian.yaml`）
+- 根目录的 `tmp/` 用于缓存和临时产物。重新克隆后运行 `scripts/setup.sh` 或 `mkdir -p tmp` 即可补建。
 - 凭据、token 和 `.env` 文件
 - 大型数据集、模型检查点/权重，以及跟踪运行（`mlruns/`、`mlartifacts/`）
 - `.DS_Store` 这类操作系统文件
+
+## 研究记录
+
+- **已有研究发现了什么？** 在[文献索引](research/literature/README.md)登记来源，在 [research/notes/](research/notes/) 整理笔记和比较。
+- **[能否复现他人的结果？](research/reproductions/)** 在 `research/reproductions/<项目>/` 记录上游版本、输入、命令、预期结果、实测结果和差异。
+- **[自己的想法值得继续吗？](research/explorations/)** 在 `research/explorations/<方向>/<试验>/` 用一页说明问题、设计、结果、局限、下一步决定和复算方法。即使停止投入，也可以独立留档。
+- **研究假设在指定条件下成立吗？** 在[正式实验索引](experiments/1.2%20Experiments.md)登记对照条件、指标、运行配置与结果。用仓库相对路径引用前期探索或复现记录。
+
+每项研究可按需用 `configs/` 保存配置快照，`results/` 保存结果及出处，`tables/` 保存 LaTeX 源文件和渲染成品。运行器从项目根目录的 `configs/` 加载命名的 YAML 配置。
 
 ## 项目结构
 
@@ -55,7 +65,6 @@ Copier 会基于 `.copier-answers.yml` 做三方合并，因此 `configs/*.yaml`
 - [publications/papers/1.3 Papers.md](publications/papers/1.3%20Papers.md)：论文索引
 - [research/literature/README.md](research/literature/README.md)：集中文献索引
 - [docs/README.md](docs/README.md)：项目文档
-- [research/notes](research/notes)：研究工作笔记
 - [README.en.md](README.en.md)：英文说明
 - [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json)：GitHub Codespaces / Dev Container 定义
 - [scripts/setup.sh](scripts/setup.sh)：云端工作区引导脚本
@@ -64,7 +73,6 @@ Copier 会基于 `.copier-answers.yml` 做三方合并，因此 `configs/*.yaml`
 - [.gitlab-ci.yml](.gitlab-ci.yml)：GitLab CI merge request 流水线
 - `configs/`：YAML 实验配置
 - `figures/`：渲染后的图和对应的可编辑源文件
-- `research/notes/`：研究工作笔记
 - `scripts/`：使用 `run_from_config` 的 PEP 723 实验入口，以及 `setup.sh` 和 `check.sh`
 - `src/{{ package_name }}/`：核心项目 Python 包
 - `utils/`：共享底层工具

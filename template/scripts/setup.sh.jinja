@@ -54,6 +54,7 @@ main() {
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "${repo_root} is not inside a Git repository worktree; run 'git init' first"
 
     ensure_uv
+    mkdir -p tmp
 
     if ! uv python find "${python_version}" >/dev/null 2>&1; then
         uv python install "${python_version}" || die "failed to install Python ${python_version} with uv"

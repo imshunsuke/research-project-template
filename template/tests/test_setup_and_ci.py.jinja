@@ -157,8 +157,12 @@ class SetupAndCITests(unittest.TestCase):
 
             first = subprocess.run([str(repo_setup)], cwd=repo, env=env, capture_output=True, text=True)
             self.assertEqual(first.returncode, 0, msg=first.stdout + first.stderr)
+            scratch = repo / "tmp/output.json"
+            self.assertTrue(scratch.parent.is_dir())
+            scratch.write_text("42", encoding="utf-8")
             second = subprocess.run([str(repo_setup)], cwd=repo, env=env, capture_output=True, text=True)
             self.assertEqual(second.returncode, 0, msg=second.stdout + second.stderr)
+            self.assertEqual(scratch.read_text(encoding="utf-8"), "42")
 
             hooks_path = subprocess.check_output(
                 ["git", "config", "--local", "--get", "core.hooksPath"],
