@@ -38,7 +38,13 @@ Copier 会基于 `.copier-answers.yml` 做三方合并，因此 `configs/*.yaml`
 
 ## 哪些内容不进入 Git
 
-以下内容不要提交到 Git：
+[忽略规则](.gitignore)按路径和文件名生效。已跟踪的文件仍会被跟踪，提交前请用 `git diff --cached` 检查配置中是否含有密钥。
+
+- 将原始数据放在 `datasets/raw/` 或 `datasets/<名称>/raw/`。清单可放在 `datasets/manifests/`，也可在原始数据旁保留 `manifest.json`、`manifest.yaml`、`source.json` 和 `*.sha256` 等文件。
+- 将本地凭据放在 `.env` 或 `secrets/`，只提交脱敏的 `.env.example` 和可共享的配置。常见权重文件（如 `*.safetensors`、`*.pt`、`*.ckpt`）会被忽略。
+- 运行日志放在 `logs/` 或使用 `*.log` 文件。实验结果可在 `experiments/` 中保留 CSV、JSON、Parquet 等格式，论文图表和对应的 LaTeX 源文件也可提交。
+
+以下内容留在本地。
 
 - `.venv/`、构建产物和工具缓存（`__pycache__/`、`.pytest_cache/`、`.ruff_cache/`、`.mypy_cache/`）
 - `.obsidian/` 本地工作区文件（共享设置放在 `obsidian.yaml`）

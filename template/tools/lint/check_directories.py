@@ -5,9 +5,9 @@ import subprocess
 import sys
 
 if __package__:
-    from .git_paths import ensure_git_repo
+    from .git_paths import ensure_git_repo, paths as git_paths
 else:
-    from git_paths import ensure_git_repo
+    from git_paths import ensure_git_repo, paths as git_paths
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,6 +46,15 @@ def load_allowlist(allowlist_path=None):
     return approved
 
 
+def ignored_trees(root):
+    """Find directories Git reports as containing only ignored files."""
+    entries = git_paths(
+        "--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames",
+        "--ignored=traditional", "--untracked-files=normal", cwd=root,
+    )
+    return {entry[3:-1] for entry in entries if entry.startswith("!! ") and entry.endswith("/")}
+
+
 def project_directories(root=None):
     """Collect all non-ignored directories and submodules under the repository root."""
     repo_root = ROOT if root is None else root
@@ -65,6 +74,7 @@ def project_directories(root=None):
         for row in index.split(b"\0")
         if row.startswith(b"160000 ")
     }
+    local_only = ignored_trees(repo_root)
     directories = set()
     for parent, children, _ in os.walk(repo_root):
         base = Path(parent).relative_to(repo_root)
@@ -84,7 +94,7 @@ def project_directories(root=None):
             if check.returncode not in (0, 1):
                 check.check_returncode()
             ignored = set(map(os.fsdecode, check.stdout.split(b"\0")))
-        visible = set(paths) - ignored
+        visible = set(paths) - ignored - local_only
         directories.update(visible)
         children[:] = [Path(path).name for path in visible - submodules]
     directories.update(submodules)

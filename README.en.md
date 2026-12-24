@@ -63,7 +63,9 @@ The template repository itself also runs `.github/workflows/check.yml` on `push`
 
 ## What Does Not Go Into Git
 
-Generated projects keep environment-local and heavy/sensitive artifacts out of Git:
+The [generated ignore rules](template/.gitignore) match paths and filenames. Store raw inputs in `datasets/raw/`, manifests in `datasets/manifests/` or as `manifest.json` next to the inputs, and run logs in `logs/`. Keep sanitized configurations, experiment results, paper figures and their sources under version control.
+
+Ignore rules only affect untracked files. Review staged changes for secrets embedded in ordinary configuration files.
 
 - `.venv/` and Python caches (`__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`)
 - `.obsidian/` (local Obsidian workspace state; shared settings live in `obsidian.yaml`)

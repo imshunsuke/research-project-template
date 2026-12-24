@@ -63,7 +63,9 @@ Copier 会做三方合并，因此本地新增和修改（例如 `configs/*.yaml
 
 ## 哪些内容不进入 Git
 
-生成后的项目会把环境本地文件和体积大或敏感的产物排除在 Git 之外：
+生成项目的 [Git 忽略规则](template/.gitignore)按路径和文件名生效。原始数据放在 `datasets/raw/`，清单放在 `datasets/manifests/` 或使用原始数据旁的 `manifest.json`。运行日志放在 `logs/`。脱敏配置、实验结果、论文图表及源文件可以正常提交。
+
+规则只影响尚未跟踪的文件，无法识别写进普通配置的密钥。提交前请检查暂存内容。
 
 - `.venv/` 和 Python 缓存（`__pycache__/`、`.pytest_cache/`、`.ruff_cache/`、`.mypy_cache/`）
 - `.obsidian/`（本地 Obsidian 工作区状态；共享设置放在 `obsidian.yaml`）

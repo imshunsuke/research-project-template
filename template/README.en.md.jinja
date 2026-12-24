@@ -38,7 +38,13 @@ Copier performs a 3-way merge using `.copier-answers.yml` so local files such as
 
 ## What Does Not Go Into Git
 
-Keep the following out of Git commits:
+[Ignore rules](.gitignore) match paths and filenames. Tracked files stay tracked. Review `git diff --cached` for secrets embedded in configuration files.
+
+- Put raw inputs in `datasets/raw/` or `datasets/<name>/raw/`. Keep manifests in `datasets/manifests/` or beside the inputs using names such as `manifest.json`, `manifest.yaml`, `source.json` and `*.sha256`.
+- Keep local credentials in `.env` or `secrets/`. Commit only sanitized configuration and examples such as `.env.example`. Git ignores common weight formats such as `*.safetensors`, `*.pt` and `*.ckpt`.
+- Store run logs in `logs/` or use `*.log` files. Results in `experiments/` can use CSV, JSON or Parquet. Paper figures and their LaTeX sources can also be committed.
+
+Keep the following files local.
 
 - `.venv/`, build artifacts, and tool caches (`__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`)
 - `.obsidian/` local workspace files (shared settings belong in `obsidian.yaml`)
