@@ -39,6 +39,11 @@ class TemplateInitTests(unittest.TestCase):
                 "README.md",
                 "README.en.md",
                 "AGENTS.md",
+                "docs/handoff.json",
+                ".agents/environment.json",
+                ".cursor/environment.json",
+                "uv.lock",
+                "tools/artifacts.py",
                 "docs/README.md",
                 "benchmarks",
                 "examples",
@@ -55,6 +60,8 @@ class TemplateInitTests(unittest.TestCase):
                 "tmp",
             ):
                 self.assertTrue((dest / relative).exists(), msg=relative)
+            self.assertEqual(run(["git", "ls-files", "uv.lock"], cwd=dest).stdout.strip(), "uv.lock")
+            self.assertEqual(run(["git", "status", "--porcelain"], cwd=dest).stdout, "")
             tracked = run(["git", "ls-files", "--", "research", "tmp", "benchmarks", "examples"], cwd=dest)
             self.assertEqual(tracked.returncode, 0, msg=tracked.stderr)
             paths = tracked.stdout.splitlines()
@@ -265,7 +272,8 @@ class TemplateLinkAndNoteTests(unittest.TestCase):
         self.assertIn("uv python install 3.12", workflow)
         self.assertIn("unittest discover -s tests", check_script)
         self.assertIn("init_project.sh", check_script)
-        self.assertIn("bash scripts/check.sh", generated_workflow)
+        self.assertIn("bash scripts/setup.sh", generated_workflow)
+        self.assertIn("git clone --no-local", check_script)
         self.assertIn("bash scripts/check.sh", generated_makefile)
         for command in (
             "check_directories.py",

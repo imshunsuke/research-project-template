@@ -51,7 +51,8 @@ def checked_hash(value):
 
 
 def validate(record):
-    require(isinstance(record, dict) and record.get("version") == 1, "unsupported manifest")
+    require(isinstance(record, dict) and type(record.get("version")) is int
+            and record["version"] == 1, "unsupported manifest")
     require(re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", record["commit"]), "invalid Git commit")
     local(record["config"], "configs/")
     checked_hash(record["config_sha256"])
@@ -116,6 +117,7 @@ def transfer(record, action):
             expected = row["sha256"]
             key = f"sha256/{expected}"
             if action == "save":
+                require(digest(path) == expected, f"source changed before upload: {row['path']}")
                 copy_object(store, key, path, upload=True)
             fetched = Path(temp) / str(i)
             copy_object(store, key, fetched)
@@ -140,7 +142,7 @@ def save(args):
     require(not target.exists(), "run already exists; use a fresh name")
     config = local(args.config, "configs/")
     lock = ROOT / "uv.lock"
-    require(config.is_file() and lock.is_file(), "commit the configuration and uv.lock first")
+    require(config.is_file() and lock.is_file() and not lock.is_symlink(), "commit the configuration and uv.lock first")
     require(not git("status", "--porcelain", "--untracked-files=normal"),
             "commit the exact code, configuration and uv.lock before saving")
     git("ls-files", "--error-unmatch", "--", args.config, "uv.lock")
@@ -148,6 +150,7 @@ def save(args):
     for role, prefix in ROLES.items():
         for name in getattr(args, role):
             path = local(name, prefix)
+            require(not git("ls-files", "--", name), f"keep Git-tracked files out of storage: {name}")
             require(path.is_file(), f"expected a regular file: {name}")
             files.append({"role": role, "path": name, "sha256": digest(path)})
     record = {
@@ -157,9 +160,10 @@ def save(args):
     }
     transfer(record, "save")
     target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("x", encoding="utf-8") as stream:
-        json.dump(record, stream, indent=2, ensure_ascii=False)
-        stream.write("\n")
+    with tempfile.TemporaryDirectory(dir=target.parent) as temp:
+        staged = Path(temp) / "record"
+        staged.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.link(staged, target)
     print(f"Verified {target.relative_to(ROOT)}. Update docs/handoff.json and commit both files.")
 
 
@@ -181,13 +185,15 @@ def status():
     if run is not None:
         info = read_run(run)
         print(f"run: {run}  commit: {info['commit']}  config: {info['config']}")
-        print(f"Recover with python3 -m tools.artifacts restore {run}")
+        print("Use make resume to restore verified files.")
+    return run
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("status")
+    commands.add_parser("resume")
     for cmd in ("save", "restore", "verify"):
         sub = commands.add_parser(cmd)
         sub.add_argument("run")
@@ -198,10 +204,20 @@ def main():
     args = parser.parse_args()
     if args.action == "status":
         status()
-    elif args.action == "save":
+        return
+    if args.action == "resume":
+        args.run = status()
+        require(args.run is not None, "set run in docs/handoff.json before resuming")
+        args.action = "restore"
+    if args.action == "save":
         save(args)
     else:
         record = read_run(args.run)
+        if args.action == "restore":
+            for name, key in ((record["config"], "config_sha256"), ("uv.lock", "lock_sha256")):
+                path = ROOT / name
+                require(path.is_file() and digest(path) == record[key],
+                        f"{name} differs from run {args.run}. Recover its version from {record['commit']} first")
         transfer(record, args.action)
         print(f"{args.action}: {args.run}, {len(record['files'])} files verified, commit {record['commit']}")
 

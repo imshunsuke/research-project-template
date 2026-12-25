@@ -1,21 +1,23 @@
-.DEFAULT_GOAL := check
 PYTHON ?= python3
 UV ?= uv
 
 export RELEASE_DIR ?= ../{{ project_slug }}-public
 
-.PHONY: status recovery-check
-
-status:
-	@$(PYTHON) -m tools.artifacts status
-
-recovery-check:
-	@$(PYTHON) -m unittest discover -s tests -p test_recovery.py
-
 .PHONY: hooks lint test check release-check release-export release-test
 
 hooks:
 	git config --local core.hooksPath .githooks
+
+.PHONY: status resume recovery-check
+
+status:
+	@$(PYTHON) -m tools.artifacts status
+
+resume:
+	@$(PYTHON) -m tools.artifacts resume
+
+recovery-check:
+	@$(PYTHON) -m unittest discover -s tests -p test_recovery.py
 
 lint:
 	bash scripts/check.sh --lint

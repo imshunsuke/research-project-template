@@ -27,7 +27,8 @@ class CloudContract(unittest.TestCase):
             self.assertEqual(config, {"install": "bash scripts/setup.sh"})
         command = json.loads((ROOT / ".devcontainer/devcontainer.json").read_bytes())["postCreateCommand"]
         self.assertEqual(command, "bash scripts/setup.sh")
-        artifacts.status()
+        with patch("builtins.print"):
+            artifacts.status()
         for path in (ROOT / "experiments/manifests").glob("*.json"):
             artifacts.read_run(path.stem)
 
@@ -121,7 +122,7 @@ class RecoveryTest(unittest.TestCase):
         self.assertIn("Resume at row 3", self.cli("status"))
         self.cli("verify", "trial")
         self.assertFalse((self.work / DATA).exists())
-        self.cli("restore", "trial")
+        self.cli("resume")
         self.cli("restore", "trial")
         progress = json.loads((self.work / CHECKPOINT).read_bytes())
         remaining = (self.work / DATA).read_bytes().split()[progress["processed"]:]
@@ -139,6 +140,20 @@ class RecoveryTest(unittest.TestCase):
         obj.unlink()
         self.cli("restore", "trial", error="missing object")
         self.assertFalse((self.work / DATA).exists())
+
+    def test_config_and_lock_drift_are_detected(self):
+        self.replace_machine()
+        for name in (CONFIG, "uv.lock"):
+            original = (self.work / name).read_bytes()
+            self.write(name, b"changed")
+            self.cli("resume", error="differs from run")
+            self.assertFalse((self.work / DATA).exists())
+            self.write(name, original)
+
+    def test_invalid_handoff_stops_before_recovery(self):
+        self.cli("resume", error="set run")
+        self.write("docs/handoff.json", b'{"goal":"G","verified":"V","next":"N","run":"../outside"}')
+        self.cli("status", error="run name")
 
     def test_conflicting_local_work_is_preserved(self):
         self.replace_machine()

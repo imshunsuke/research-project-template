@@ -203,7 +203,8 @@ class SetupAndCITests(unittest.TestCase):
 
         run_block = "\n".join(step.get("run", "") for step in steps if "run" in step)
         self.assertIn(EXPECTED_PYTHON, run_block)
-        self.assertIn("bash scripts/check.sh", run_block)
+        self.assertIn("bash scripts/setup.sh", run_block)
+        self.assertIn("git status --porcelain", run_block)
         self.assertTrue(CHECK_SCRIPT.is_file())
         check_text = CHECK_SCRIPT.read_text(encoding="utf-8")
         for required_check in (
@@ -234,7 +235,7 @@ class SetupAndCITests(unittest.TestCase):
             self.assertFalse(re.search(forbidden_wdm_check, GITLAB_CI.read_text(encoding="utf-8")))
 
         gitlab = yaml.safe_load(GITLAB_CI.read_text(encoding="utf-8"))
-        self.assertIn("repository-lint", gitlab)
+        self.assertIn("uv sync --locked", gitlab["repository-lint"]["script"])
 
     def test_devcontainer_config_is_valid_and_bootstraps_via_setup_script(self):
         self.assertTrue(DEVCONTAINER.is_file())

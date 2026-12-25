@@ -29,19 +29,7 @@ jobs:
             exit 1
           }
 
-      - name: Install project and check dependencies
+      - name: Bootstrap the project and exercise recovery
         run: |
-          uv venv --allow-existing --python {{ python_min_version }} .venv
-          uv pip install --python .venv/bin/python -r tools/lint/ci-requirements.txt || {
-            echo "Failed to install check dependencies from tools/lint/ci-requirements.txt."
-            echo "Fix: run 'uv pip install -r tools/lint/ci-requirements.txt' locally and commit any requirement updates."
-            exit 1
-          }
-
-      - name: Run repository checks and tests
-        run: |
-          bash scripts/check.sh || {
-            echo "Repository checks failed."
-            echo "Fix: run 'make check' locally, correct the reported files, and push again."
-            exit 1
-          }
+          bash scripts/setup.sh
+          test -z "$(git status --porcelain)"

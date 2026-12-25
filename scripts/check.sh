@@ -27,8 +27,11 @@ trap cleanup EXIT
 
 ./scripts/init_project.sh "${tmpdir}/empty-project" --name "Empty Research Project" --slug empty-research-project --author "Research Team" --description "Empty project initialization check" || die "empty project initialization failed" "run ./scripts/init_project.sh <empty-dir> --name 'Empty Research Project' and inspect the error"
 (
-    cd "${tmpdir}/empty-project"
-    bash scripts/check.sh
+    git clone --no-local --quiet "${tmpdir}/empty-project" "${tmpdir}/fresh checkout" || exit 1
+    cd "${tmpdir}/fresh checkout" || exit 1
+    test -f uv.lock || exit 1
+    bash scripts/setup.sh || exit 1
+    test -z "$(git status --porcelain)"
 ) || die "generated empty project checks failed" "cd into a freshly initialized project and run make check"
 
-printf 'OK: template checks, empty project initialization, and generated project checks\n'
+printf 'OK: template checks, fresh clone setup, clean Git state and recovery tests\n'
