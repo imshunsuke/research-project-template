@@ -1,7 +1,9 @@
 PYTHON ?= python3
 UV ?= uv
 
-.PHONY: hooks lint test check
+export RELEASE_DIR ?= ../{{ project_slug }}-public
+
+.PHONY: hooks lint test check release-check release-export release-test
 
 hooks:
 	git config --local core.hooksPath .githooks
@@ -14,3 +16,7 @@ test:
 
 check:
 	bash scripts/check.sh
+
+release-test: export UV_PYTHON = {{ python_min_version }}
+release-check release-export release-test:
+	@$(PYTHON) -m tools.lint.release $(@:release-%=%)

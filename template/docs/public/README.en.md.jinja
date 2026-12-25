@@ -1,0 +1,16 @@
+# {{ project_name }}
+
+[中文](README.md)
+
+{{ description }}
+
+## Installation and tests
+
+Use Python {{ python_min_version }} or later. From the project root in a fresh virtual environment, run the following commands.
+
+```sh
+python -m pip install .
+python -I -m unittest discover -s tests
+```
+
+The test imports the installed configuration module and checks that it rejects invalid configuration names.
