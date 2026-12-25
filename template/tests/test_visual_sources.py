@@ -24,6 +24,50 @@ A & B \\
 
 
 class VisualSourcesTests(unittest.TestCase):
+    def test_author_layout_is_not_a_data_table(self):
+        preamble = r"\author{A {\begin{tabular}[t]{c}B\\C\end{tabular}}}"
+        document = VALID_TABLE_TEX.replace(r"\begin{document}", preamble + "\n" + r"\begin{document}")
+        self.assertEqual(check_visual_sources.tex_tables(document), check_visual_sources.tex_tables(VALID_TABLE_TEX))
+        broken = document.replace(r"\midrule", "")
+        lineno = check_visual_sources._first_missing_booktabs_lineno(broken)
+        self.assertEqual(broken.splitlines()[lineno - 1], r"\begin{tabular}{ll}")
+        self.assertTrue(check_visual_sources.tex_tables(r"\begin{tabular}{c}X\end{tabular}"))
+
+    def test_side_by_side_tables_validate_each_inner_grid(self):
+        grid = r"\begin{tabular}[b]{c}\toprule A\\\midrule B\\\bottomrule\end{tabular}"
+        caption = r"\begin{minipage}{.45\textwidth}\caption{Result}\end{minipage}"
+        layout = (
+            r"\begin{table*}\begin{tabular}{cc}" + caption + " & " + caption
+            + r"\\" + grid + " & " + grid + r"\end{tabular}\end{table*}"
+        )
+        self.assertEqual(check_visual_sources.tex_tables(layout), {grid: 2})
+        self.assertFalse(check_visual_sources.missing_captions(layout))
+        self.assertTrue(check_visual_sources.missing_captions(layout.replace(caption, "", 1)))
+        title = r"\caption{Result}"
+        merged = layout.replace(
+            caption + " & " + caption, caption.replace(title, title * 2) + " & " + caption.replace(title, "")
+        )
+        self.assertTrue(check_visual_sources.missing_captions(merged))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            for first, second in (("missing", "ok"), ("ok", "missing")):
+                with self.subTest(first=first, second=second):
+                    grids = [grid if v == "ok" else grid.replace(r"\bottomrule", "") for v in (first, second)]
+                    text = layout.replace(grid + " & " + grid, " & ".join(grids))
+                    (root / "results.tex").write_text(text, encoding="utf-8")
+                    failures = check_visual_sources.check(check_visual_sources.EMPTY_TREE, None, root=root)
+                    self.assertEqual(len(failures), 1)
+                    self.assertIn("use booktabs rules", failures[0])
+
+    def test_ordinary_and_nested_tables_cannot_hide_misplaced_captions(self):
+        grid = r"\begin{tabular}{c}A\end{tabular}"
+        caption = r"\begin{minipage}{1cm}\caption{Title}\end{minipage}"
+        misplaced = r"\begin{table}\begin{tabular}{cc}" + grid * 2 + caption * 2 + r"\end{tabular}\end{table}"
+        self.assertTrue(check_visual_sources.missing_captions(misplaced))
+        self.assertTrue(check_visual_sources.missing_captions(r"\begin{table}" + grid + r"\caption{Late}\end{table}"))
+        self.assertTrue(check_visual_sources.tex_tables(r"\begin{document}\author{" + grid + "}"))
+
     def test_repository_all_passes(self):
         failures = check_visual_sources.check(check_visual_sources.EMPTY_TREE, None, check_all=True)
         self.assertEqual(failures, [])
