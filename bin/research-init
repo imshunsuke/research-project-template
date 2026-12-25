@@ -155,7 +155,7 @@ def report_git_status(dest):
 
 def portable_source(template_root, dest):
     origin = subprocess.run(
-        ["git", "remote", "get-url", "origin"], cwd=template_root, capture_output=True, text=True,
+        ["git", "config", "--get", "remote.origin.url"], cwd=template_root, capture_output=True, text=True,
     ).stdout.strip()
     match = re.fullmatch(r"(?:https://|git@|ssh://git@)([A-Za-z0-9.-]+)[:/]([\w./-]+)", origin)
     if not match:

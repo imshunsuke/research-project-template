@@ -1,4 +1,6 @@
+import json
 from pathlib import Path
+import runpy
 import subprocess
 import tempfile
 import unittest
@@ -22,6 +24,27 @@ def run(cmd, cwd=None, env=None):
 
 
 class TemplateInitTests(unittest.TestCase):
+    def test_portable_template_origin_does_not_copy_credentials_or_git_rewrites(self):
+        portable = runpy.run_path(str(ROOT / "bin/research-init"))["portable_source"]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            answers = root / ".copier-answers.yml"
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "config", "url.https://token@example.org/.insteadOf",
+                            "https://example.org/"], cwd=root, check=True)
+            for origin, expected in (
+                ("https://example.org/team/repo.git", "https://example.org/team/repo.git"),
+                ("git@example.org:team/repo.git", "git@example.org:team/repo.git"),
+                ("ssh://git@example.org/team/repo.git", "git@example.org:team/repo.git"),
+                ("https://token@example.org/team/repo.git", "local"),
+                ("/local/repo", "local"),
+            ):
+                with self.subTest(origin=origin):
+                    subprocess.run(["git", "config", "remote.origin.url", origin], cwd=root, check=True)
+                    answers.write_text('_src_path: "local"\n', encoding="utf-8")
+                    portable(root, root)
+                    self.assertEqual(json.loads(answers.read_text().split(": ", 1)[1]), expected)
+
     def test_source_documentation_links_before_rendering(self):
         errors, checked = check_links.check(root=ROOT)
         self.assertEqual(errors, [])

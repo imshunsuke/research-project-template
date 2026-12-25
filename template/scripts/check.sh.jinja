@@ -11,6 +11,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "${script_dir}/.." && pwd)"
 cd "${repo_root}"
 
+export PATH="${HOME}/.local/bin:${HOME}/.cargo/bin:${PATH}"
 mode="${1:-all}"
 python_bin="${PYTHON:-python3}"
 python_version="{{ python_min_version }}"

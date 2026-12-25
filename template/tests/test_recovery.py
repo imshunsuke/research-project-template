@@ -53,8 +53,9 @@ class RecoveryTest(unittest.TestCase):
         self.env = {"HOME": str(self.work), "PATH": os.environ["PATH"], "GIT_CONFIG_NOSYSTEM": "1",
                     "RESEARCH_STORE": str(self.store), "PYTHONDONTWRITEBYTECODE": "1"}
         self.git("init", "-q")
-        for name in ("tools/artifacts.py", "tools/__init__.py", ".gitignore", "docs/handoff.json"):
+        for name in ("tools/artifacts.py", "tools/__init__.py", ".gitignore"):
             self.write(name, (ROOT / name).read_bytes())
+        self.write("docs/handoff.json", b'{"goal":"G","verified":"V","next":"N","run":null}')
         self.write(CONFIG, b'{"factor": 2}')
         self.write("uv.lock", b"version = 1")
         self.commit()
