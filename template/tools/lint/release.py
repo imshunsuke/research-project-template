@@ -14,7 +14,7 @@ from .git_paths import ROOT
 MANIFEST = "tools/release-files.txt"
 PRIVATE_NAMES = {
     "agents.md", "agents.override.md", "claude.md", "claude.local.md",
-    ".git", ".githooks", ".claude", ".codex", ".cursor", ".cursorrules",
+    ".git", ".githooks", ".claude", ".codex", ".agents", ".cursor", ".cursorrules",
     ".copier-answers.yml", ".copier-answers.yaml", ".obsidian", "obsidian.yaml",
 }
 
@@ -26,6 +26,8 @@ def path_key(name):
             or any(char in name for char in "\\:*?[]<>|\"") or not name.isprintable()):
         raise ValueError(f"expected an exact relative file path, got {name!r}")
     key = unicodedata.normalize("NFC", name).casefold()
+    if key == "docs/handoff.json" or key.startswith("experiments/manifests/"):
+        raise ValueError(f"private recovery metadata {name!r} cannot be released")
     for part in key.split("/"):
         if part.endswith((".", " ")) or part.startswith(" "):
             raise ValueError(f"invalid path component in {name!r}")

@@ -1,7 +1,16 @@
+.DEFAULT_GOAL := check
 PYTHON ?= python3
 UV ?= uv
 
 export RELEASE_DIR ?= ../{{ project_slug }}-public
+
+.PHONY: status recovery-check
+
+status:
+	@$(PYTHON) -m tools.artifacts status
+
+recovery-check:
+	@$(PYTHON) -m unittest discover -s tests -p test_recovery.py
 
 .PHONY: hooks lint test check release-check release-export release-test
 

@@ -16,18 +16,12 @@ python_bin="${PYTHON:-python3}"
 python_version="{{ python_min_version }}"
 
 run_python() {
-    if command -v uv >/dev/null 2>&1; then
+    if [ -f uv.lock ] && command -v uv >/dev/null 2>&1; then
+        uv run --locked --python "${python_version}" python "$@"
+    elif command -v uv >/dev/null 2>&1; then
         uv run --no-project --python "${python_version}" --with-requirements tools/lint/ci-requirements.txt python "$@"
     else
         "${python_bin}" "$@"
-    fi
-}
-
-run_comment_check() {
-    if command -v uv >/dev/null 2>&1; then
-        uv run --no-project --python "${python_version}" --with-requirements tools/lint/comment-requirements.txt python tools/lint/check_comments.py
-    else
-        "${python_bin}" tools/lint/check_comments.py
     fi
 }
 
@@ -49,7 +43,7 @@ run_lint() {
     run_python tools/lint/check_links.py || die "Markdown, image, or attachment link check failed" "fix the reported path and re-run python3 tools/lint/check_links.py"
     run_python tools/lint/check_visual_sources.py --all || die "figure and table source check failed" "add a matching .tex source or restore the missing rendered file, then re-run make lint"
     run_python tools/lint/check_note_tree.py || die "note tree or literature check failed" "fix the reported note or literature line and re-run python3 tools/lint/check_note_tree.py"
-    run_comment_check || die "comment check failed" "remove prohibited comments or install comment-requirements.txt, then re-run make lint"
+    run_python tools/lint/check_comments.py || die "comment check failed" "remove prohibited comments or install comment-requirements.txt, then re-run make lint"
     if [ -f .obsidian/graph.json ]; then
         run_python tools/lint/check_graph.py || die "Obsidian graph check failed" "update obsidian.yaml or tools/lint/graph-nodes.txt, then re-run make lint"
     else

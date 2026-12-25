@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Initialize a new research project repository from this Copier template."""
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -152,6 +153,24 @@ def report_git_status(dest):
     return False
 
 
+def portable_source(template_root, dest):
+    origin = subprocess.run(
+        ["git", "remote", "get-url", "origin"], cwd=template_root, capture_output=True, text=True,
+    ).stdout.strip()
+    match = re.fullmatch(r"(?:https://|git@|ssh://git@)([A-Za-z0-9.-]+)[:/]([\w./-]+)", origin)
+    if not match:
+        print("No portable Git origin found. Set _src_path in .copier-answers.yml before sharing.")
+        return
+    host, path = match.groups()
+    source = f"https://{host}/{path}" if origin.startswith("https://") else f"git@{host}:{path}"
+    answers = dest / ".copier-answers.yml"
+    text = answers.read_text(encoding="utf-8")
+    updated, count = re.subn(r"(?m)^_src_path: .*?$", "_src_path: " + json.dumps(source), text)
+    if count != 1:
+        sys.exit("Copier did not record a single template source in .copier-answers.yml")
+    answers.write_text(updated, encoding="utf-8")
+
+
 def copier_copy(template_root, dest, data, force, interactive, vcs_ref):
     cmd = ["uvx", "copier", "copy"]
     if force:
@@ -166,6 +185,7 @@ def copier_copy(template_root, dest, data, force, interactive, vcs_ref):
     result = subprocess.run(cmd)
     if result.returncode != 0:
         sys.exit(f"Error: copier copy failed with exit code {result.returncode}.")
+    portable_source(template_root, dest)
 
 
 def parse_args(argv):
@@ -292,6 +312,9 @@ def main(argv=None):
                 print(f"  {item}")
     else:
         copier_copy(template_root, dest, data, args.force, args.interactive, args.vcs_ref)
+
+    if not existing and not (dest / "uv.lock").exists():
+        subprocess.run(["uv", "lock"], cwd=dest, check=True)
 
     write_obsidian_local(dest, force=args.force)
     for rel_path in (".githooks/pre-commit", "scripts/setup.sh", "scripts/check.sh"):
