@@ -60,7 +60,8 @@ import yaml
 values = list(map(int, Path("datasets/raw/sample").read_text().split()))
 scale = yaml.safe_load(Path("configs/trial.yaml").read_bytes())["scale"]
 resumed = int(Path("tmp/runs/partial").read_text()) + sum(values[2:])
-assert resumed * scale == sum(values) * scale == int(Path("tmp/runs/result").read_text()) == 30
+if not resumed * scale == sum(values) * scale == int(Path("tmp/runs/result").read_text()) == 30:
+    raise SystemExit("Recovered checkpoint and full run must both produce 30")
 PY
     test -z "$(git status --porcelain)"
 ) || die "generated empty project checks failed" "cd into a freshly initialized project and run make check"

@@ -45,6 +45,10 @@ class TemplateInitTests(unittest.TestCase):
                     portable(root, root)
                     self.assertEqual(json.loads(answers.read_text().split(": ", 1)[1]), expected)
 
+    def test_copier_sources_preserve_executable_modes_on_update(self):
+        for name in (".githooks/pre-commit.jinja", "scripts/check.sh.jinja", "scripts/setup.sh.jinja"):
+            self.assertTrue((ROOT / "template" / name).stat().st_mode & 0o100, name)
+
     def test_source_documentation_links_before_rendering(self):
         errors, checked = check_links.check(root=ROOT)
         self.assertEqual(errors, [])
