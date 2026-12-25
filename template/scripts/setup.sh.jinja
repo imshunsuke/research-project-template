@@ -61,12 +61,12 @@ main() {
     fi
 
     if [ -f uv.lock ]; then
-        uv sync --frozen --python "${python_version}" || die "uv sync failed while installing locked dependencies"
+        uv sync --locked --python "${python_version}" || die "check uv.lock against pyproject.toml and run uv lock after dependency changes"
     else
         uv venv --allow-existing --python "${python_version}" .venv || die "failed to create .venv for Python ${python_version}"
+        uv pip install --python .venv/bin/python -r tools/lint/ci-requirements.txt || die "failed to install project and check dependencies from tools/lint/ci-requirements.txt"
     fi
     [ -x .venv/bin/python ] || die "expected virtual environment Python at ${repo_root}/.venv/bin/python"
-    uv pip install --python .venv/bin/python -r tools/lint/ci-requirements.txt || die "failed to install project and check dependencies from tools/lint/ci-requirements.txt"
 
     make hooks || die "failed to configure Git hooks with 'make hooks'"
     if [ -f .githooks/pre-commit ]; then
@@ -74,6 +74,7 @@ main() {
     fi
 
     make check || die "repository checks failed; inspect the output above"
+    .venv/bin/python -m tools.artifacts status || die "review docs/handoff.json and the referenced run"
     printf 'Setup complete. Virtual environment ready at %s/.venv\n' "${repo_root}"
 }
 

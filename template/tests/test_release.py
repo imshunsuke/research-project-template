@@ -9,7 +9,8 @@ from tools.lint.release import MANIFEST, build_snapshot, parse_manifest
 class ReleasePolicyTests(unittest.TestCase):
     def test_private_and_ambiguous_paths_are_rejected_on_both_sides(self):
         for name in (
-            "AGENTS.md", "src/nested/agents.MD", "CLAUDE.md", "docs/CLAUDE.local.md",
+            ".agents/environment.json", ".cursor/environment.json", "docs/handoff.json",
+            "experiments/manifests/trial.json", "AGENTS.md", "src/nested/agents.MD", "CLAUDE.md", "docs/CLAUDE.local.md",
             ".git/config", ".claude/settings.json", ".codex/config.toml", ".cursor/rules/a",
             ".copier-answers.yml", ".obsidian/app.json", "obsidian.yaml", "configs/.env.dev",
             "../outside", "/absolute", "docs/../../outside", "dir//name", "./name", "src/",

@@ -26,9 +26,44 @@ cleanup() {
 trap cleanup EXIT
 
 ./scripts/init_project.sh "${tmpdir}/empty-project" --name "Empty Research Project" --slug empty-research-project --author "Research Team" --description "Empty project initialization check" || die "empty project initialization failed" "run ./scripts/init_project.sh <empty-dir> --name 'Empty Research Project' and inspect the error"
+export RESEARCH_STORE="${tmpdir}/objects"
+mkdir -p "$RESEARCH_STORE"
 (
     cd "${tmpdir}/empty-project"
-    bash scripts/check.sh
+    git config user.name "Template Test"
+    git config user.email "template@example.invalid"
+    printf 'scale: 3\n' > configs/trial.yaml
+    git add configs/trial.yaml
+    git commit -qm "Record trial configuration"
+    mkdir -p datasets/raw tmp/runs
+    printf '1 2 3 4\n' > datasets/raw/sample
+    printf '3\n' > tmp/runs/partial
+    printf '30\n' > tmp/runs/result
+    uv run --locked python -m tools.artifacts save trial --config configs/trial.yaml \
+        --input datasets/raw/sample --checkpoint tmp/runs/partial --output tmp/runs/result
+    printf '%s\n' '{"goal":"Sum four values","verified":"First two processed","next":"Resume at row three","run":"trial"}' > docs/handoff.json
+    git add docs/handoff.json experiments/manifests/trial.json
+    git commit -qm "Hand off a saved run"
+)
+(
+    git clone --no-local --quiet "${tmpdir}/empty-project" "${tmpdir}/fresh checkout" || exit 1
+    cd "${tmpdir}/fresh checkout" || exit 1
+    test -f uv.lock || exit 1
+    test ! -e tmp/runs/partial || exit 1
+    bash scripts/setup.sh || exit 1
+    make status | grep -F 'Resume at row three' || exit 1
+    make resume || exit 1
+    .venv/bin/python - <<'PY' || exit 1
+from pathlib import Path
+import yaml
+
+values = list(map(int, Path("datasets/raw/sample").read_text().split()))
+scale = yaml.safe_load(Path("configs/trial.yaml").read_bytes())["scale"]
+resumed = int(Path("tmp/runs/partial").read_text()) + sum(values[2:])
+if not resumed * scale == sum(values) * scale == int(Path("tmp/runs/result").read_text()) == 30:
+    raise SystemExit("Recovered checkpoint and full run must both produce 30")
+PY
+    test -z "$(git status --porcelain)"
 ) || die "generated empty project checks failed" "cd into a freshly initialized project and run make check"
 
-printf 'OK: template checks, empty project initialization, and generated project checks\n'
+printf 'OK: template checks, fresh clone setup, clean Git state and recovery tests\n'

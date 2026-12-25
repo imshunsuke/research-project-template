@@ -1,4 +1,4 @@
-PYTHON ?= python3
+PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 UV ?= uv
 
 export RELEASE_DIR ?= ../{{ project_slug }}-public
@@ -7,6 +7,17 @@ export RELEASE_DIR ?= ../{{ project_slug }}-public
 
 hooks:
 	git config --local core.hooksPath .githooks
+
+.PHONY: status resume recovery-check
+
+status:
+	@$(PYTHON) -m tools.artifacts status
+
+resume:
+	@$(PYTHON) -m tools.artifacts resume
+
+recovery-check:
+	@$(PYTHON) -m unittest discover -s tests -p test_recovery.py
 
 lint:
 	bash scripts/check.sh --lint

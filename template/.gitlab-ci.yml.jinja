@@ -3,19 +3,12 @@ repository-lint:
   variables:
     GIT_DEPTH: "0"
     GIT_SUBMODULE_STRATEGY: none
-    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-  cache:
-    key:
-      prefix: pip-python{{ python_min_version | replace('.', '') }}-linux
-      files:
-        - tools/lint/ci-requirements.txt
-        - tools/lint/comment-requirements.txt
-    paths:
-      - .cache/pip/
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
-    - python3 -m pip install -r tools/lint/ci-requirements.txt
+    - python3 -m pip install uv
+    - uv sync --locked
+    - . .venv/bin/activate
     - python3 tools/lint/check_markdown_approval.py --merge-request
     - python3 tools/lint/check_directories.py
     - python3 tools/lint/check_architecture.py

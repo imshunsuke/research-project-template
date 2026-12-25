@@ -8,4 +8,4 @@ Create a Copier project with a research workspace, Python package, Obsidian inde
 ./scripts/init_project.sh /path/to/my-project --name "My Research Project"
 ```
 
-[Create and update](docs/README.md#english) · [Generated project guide](template/docs/README.md#english) · [Template checks](docs/README.md#maintenance)
+[Create and update](docs/README.md#english) · [Generated project guide](template/docs/README.md#english) · [Cloud recovery](template/docs/README.md#cloud-recovery) · [Template checks](docs/README.md#maintenance)

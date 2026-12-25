@@ -37,7 +37,7 @@ jobs:
             exit 1
           }
 
-      - name: Run template checks, tests, and empty project initialization
+      - name: Test the template and recover a saved experiment from a fresh clone
         run: |
           bash scripts/check.sh || {
             echo "Template checks failed."

@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+export PATH="$PWD/.venv/bin:$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 if worktrees=$(git worktree list --porcelain); then
     prunable=$(printf '%s\n' "$worktrees" | awk '
         /^worktree / { path = substr($0, 10) }
@@ -16,7 +17,7 @@ python3 tools/lint/check_directories.py
 python3 tools/lint/check_architecture.py --staged
 python3 tools/lint/check_visual_sources.py --staged
 python3 tools/lint/check_links.py --staged
-if command -v uv >/dev/null 2>&1; then
+if [ ! -x .venv/bin/python ] && command -v uv >/dev/null 2>&1; then
     uv run --no-project --python {{ python_min_version }} --with-requirements tools/lint/comment-requirements.txt python tools/lint/check_comments.py --staged
     if [ -f .obsidian/graph.json ]; then
         uv run --no-project --python {{ python_min_version }} --with PyYAML==6.0.3 python tools/lint/check_graph.py
