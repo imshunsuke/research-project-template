@@ -16,17 +16,15 @@
 
 换一台空机器，打开新对话。接手人应能从远端分支看懂进度，取回同一批数据，并复算一个已知结果。
 
-| 平台 | 首次接入 |
-| --- | --- |
-| [Codex Cloud](https://learn.chatgpt.com/docs/environments/cloud-environments) | 关联仓库，在环境准备阶段执行 `bash scripts/setup.sh`，测试并发布环境。依赖变更后更新环境并用新任务验证。 |
-| [Grok Build](https://docs.grok.com/build/agents-window/cloud-agent/configuration-in-code) | 单仓库云环境使用 [.cursor/environment.json](../.cursor/environment.json)。确认环境指向默认分支上的这个文件。 |
-| [Antigravity Remote Agents](https://antigravity.google/docs/remote-agents/) | 使用 [.agents/environment.json](../.agents/environment.json)。可用 `/env-setup` 检查，项目级脚本无需重复安装。 |
+- [Codex Cloud](https://learn.chatgpt.com/docs/environments/cloud-environments) 关联仓库，在环境准备阶段执行 `bash scripts/setup.sh`，测试并发布环境。依赖变更后更新环境并用新任务验证。
+- [Grok Build](https://docs.grok.com/build/agents-window/cloud-agent/configuration-in-code) 单仓库云环境使用 [.cursor/environment.json](../.cursor/environment.json)。确认环境指向默认分支上的这个文件。
+- [Antigravity Remote Agents](https://antigravity.google/docs/remote-agents/) 使用 [.agents/environment.json](../.agents/environment.json)。可用 `/env-setup` 检查，项目级脚本无需重复安装。
 
 三者共用同一安装脚本。准备 Bash、Git、Make 和下载依赖所需的网络。环境快照用于加速。把代码、配置、`uv.lock`、实验清单和[交接记录](handoff.json)通过 PR 同步到 Git。用 `goal`、`verified`、`next` 写清目标、已验证结论与下一条命令，`tracker` 可链接 Issue 或 Linear。没有保存实验时 `run` 留为 `null`。并行任务各用独立分支和运行编号。
 
 ### 保存实验
 
-在平台配置 `RESEARCH_STORE`，所有接手人使用同一项目专属位置。可选仓库外已挂载的持久目录绝对路径，或 `s3://bucket/project`。后者需要 [AWS CLI](https://docs.aws.amazon.com/cli/latest/reference/s3/cp.html) 和运行阶段的对象存储访问权限。使用 [Cloudflare R2](https://developers.cloudflare.com/r2/examples/aws/aws-cli/) 时配置 S3 端点和区域 `auto`。凭据由平台按需提供，恢复只需读取。安装和 CI 使用合成数据，无需真实凭据。
+在平台配置 `RESEARCH_STORE`，所有接手人使用同一项目专属位置。可选仓库外已挂载的持久目录绝对路径，或 `s3://bucket/project`。后者需要 [AWS CLI](https://docs.aws.amazon.com/cli/latest/reference/s3/cp.html) 和运行阶段的对象存储访问权限。使用 [Cloudflare R2](https://developers.cloudflare.com/r2/examples/aws/aws-cli/) 时配置 S3 端点和区域 `auto`。优先由平台按需签发短期凭据，恢复只需读取。安装和 CI 使用合成数据，无需真实凭据。
 
 先提交实际运行的代码、配置和锁文件。工作区干净后，对已写完的文件执行以下命令。各文件参数可重复，至少提供一个文件。这里假设实验已产生示例中的文件。
 
