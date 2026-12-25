@@ -56,6 +56,24 @@ class DirectoryAndApprovalTests(unittest.TestCase):
             self.assertEqual(len(errors), 1)
             self.assertIn("tools/lint/allowed-directories.txt:1: unapproved directory 'unexpected_dir'", errors[0])
 
+    def test_local_artifact_trees_still_require_review_for_visible_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / ".gitignore").write_text("*.pt\n*.parquet\n", encoding="utf-8")
+            (root / "models").mkdir()
+            (root / "models/weights.pt").touch()
+            shard = root / "datasets/raw/run 1"
+            shard.mkdir(parents=True)
+            (shard / "part.parquet").touch()
+            (root / "datasets/raw/manifest.json").touch()
+            self.assertEqual(check_directories.project_directories(root), {"datasets", "datasets/raw"})
+
+            (shard / "manifest.json").touch()
+            self.assertIn("datasets/raw/run 1", check_directories.project_directories(root))
+            subprocess.run(["git", "add", "datasets"], cwd=root, check=True)
+            self.assertIn("datasets/raw/run 1", check_directories.project_directories(root))
+
     def test_markdown_approval_catches_unapproved_and_accepts_approved(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
