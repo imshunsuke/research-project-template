@@ -65,14 +65,16 @@ def sources(staged, root=None):
 
 
 def module_name(path):
-    """Map a repository-relative Python file path to its importable module name."""
+    """Identify importable modules by name and standalone examples by file path."""
     parts = path.with_suffix("").parts
+    if parts[0] == "examples":
+        return path.as_posix()
     if parts[:2] == ("src", PACKAGE_NAME):
         parts = parts[1:]
     elif len(parts) == 1 or parts[0] not in LAYERS or parts[0] == PACKAGE_NAME:
         raise ValueError(
             f"{path}:1: invalid module location; "
-            f"put Python code under src/{PACKAGE_NAME}, utils, tools, scripts, or tests"
+            f"put Python code under src/{PACKAGE_NAME}, utils, tools, scripts, examples, or tests"
         )
     if parts[-1] == "__init__":
         parts = parts[:-1]
@@ -139,7 +141,9 @@ def validate(files):
                 f"{path}:1: duplicates the module in {locations[module]}; remove or rename one file"
             )
         locations[module] = path
-        layer = module.split(".")[0]
+        is_example = path.parts[0] == "examples"
+        layer = "examples/" if is_example else module.split(".")[0]
+        allowed = {PACKAGE_NAME} if is_example else LAYERS[layer]
         if layer == "scripts":
             check_entry(path, source)
             if script_marker_lineno(source) is None:
@@ -167,7 +171,11 @@ def validate(files):
                 raise ValueError(
                     f"{where}: import {PACKAGE_NAME} directly using the editable installation instead of src.{PACKAGE_NAME}"
                 )
-            if dest in LAYERS and dest not in LAYERS[layer]:
+            if dest == "examples" and dest != PACKAGE_NAME:
+                raise ValueError(
+                    f"{where}: {layer} cannot import {target}; move reusable example code into src/{PACKAGE_NAME}"
+                )
+            if dest in LAYERS and dest not in allowed:
                 raise ValueError(
                     f"{where}: {layer} cannot import {target}; "
                     f"move shared logic down to utils or src/{PACKAGE_NAME}"

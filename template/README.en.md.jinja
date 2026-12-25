@@ -1,86 +1,9 @@
 # {{ project_name }}
 
-[中文](README.md) | [English](README.en.md)
+[中文](README.md) · [English](README.en.md) · [Project guide](docs/README.md#english)
 
 {{ description }}
 
-Maintainer: {{ author_name }}
+Maintained by {{ author_name }}.
 
-## Local Setup
-
-Enable the repository commit hooks and run the full check suite:
-
-```sh
-make hooks
-make check
-bash scripts/check.sh
-```
-
-## Cloud Workspace and GitHub Codespaces
-
-- **GitHub Codespaces / Dev Containers** ([.devcontainer/devcontainer.json](.devcontainer/devcontainer.json)): provisions a Python `{{ python_min_version }}` container (`mcr.microsoft.com/devcontainers/python:{{ python_min_version }}`) with `uv` installed and automatically runs `bash scripts/setup.sh` via `postCreateCommand` after container creation.
-- **Bootstrap entrypoint** ([scripts/setup.sh](scripts/setup.sh)): idempotent setup script shared by Codespaces and fresh cloud or local clones. Run `./scripts/setup.sh` from the repository root to check or install `uv`, ensure Python `{{ python_min_version }}`, create or update `.venv` with `tools/lint/ci-requirements.txt`, configure local Git hooks, and run `make check`. It stores no credentials, datasets, model weights, or machine-specific paths.
-
-## Continuous Integration
-
-- **GitHub Actions** ([.github/workflows/check.yml](.github/workflows/check.yml)): complements Codespaces and `scripts/setup.sh` by running `bash scripts/check.sh` non-interactively on every `push` and `pull_request` using Python `{{ python_min_version }}` and `uv`.
-- **GitLab CI** ([.gitlab-ci.yml](.gitlab-ci.yml)): retained for `merge_request_event` pipelines.
-
-## Updating from the Template
-
-From a clean Git working tree, pull template guardrail updates with Copier:
-
-```sh
-uvx copier update --defaults
-```
-
-Copier performs a 3-way merge using `.copier-answers.yml` so local files such as `configs/*.yaml` and `research/notes/*.md` are preserved.
-
-## What Does Not Go Into Git
-
-[Ignore rules](.gitignore) match paths and filenames. Tracked files stay tracked. Review `git diff --cached` for secrets embedded in configuration files.
-
-- Put raw inputs in `datasets/raw/` or `datasets/<name>/raw/`. Keep manifests in `datasets/manifests/` or beside the inputs using names such as `manifest.json`, `manifest.yaml`, `source.json` and `*.sha256`.
-- Keep local credentials in `.env` or `secrets/`. Commit only sanitized configuration and examples such as `.env.example`. Git ignores common weight formats such as `*.safetensors`, `*.pt` and `*.ckpt`.
-- Store run logs in `logs/` or use `*.log` files. Results in `experiments/` can use CSV, JSON or Parquet. Paper figures and their LaTeX sources can also be committed.
-
-Keep the following files local.
-
-- `.venv/`, build artifacts, and tool caches (`__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`)
-- `.obsidian/` local workspace files (shared settings belong in `obsidian.yaml`)
-- `tmp/` at the project root for caches and temporary outputs. Run `scripts/setup.sh` or `mkdir -p tmp` to recreate it after cloning.
-- Credentials, tokens, and `.env` files
-- Large datasets, model checkpoints/weights, and tracking runs (`mlruns/`, `mlartifacts/`)
-- OS files such as `.DS_Store`
-
-## Research records
-
-- **What have others found?** Keep sources in the [literature index](research/literature/README.md) and your summaries and comparisons in [research/notes/](research/notes/).
-- **[Can we reproduce a reported result?](research/reproductions/)** Use `research/reproductions/<project>/`. Record the upstream revision, inputs, command, expected and observed results, and any deviations.
-- **[Is our idea worth pursuing?](research/explorations/)** Use `research/explorations/<topic>/<study>/`. Summarize the question, design, results, limitations, next decision, and recomputation steps on one page. A completed exploration can stay here even if work stops.
-- **Does a hypothesis hold under defined conditions?** Register the formal study in the [experiments index](experiments/1.2%20Experiments.md) with controls, metrics, run configurations, and results. Cite earlier work by its repository path.
-
-Within a study, use `configs/` for configuration snapshots, `results/` for results and their provenance, and `tables/` for LaTeX sources and rendered tables as needed. The project runner reads named YAML files from the root `configs/` directory.
-
-## Project Layout
-
-- [1 {{ project_name }}.md](1%20{{ project_name | replace(' ', '%20') }}.md): root numbered research index
-- [AGENTS.md](AGENTS.md): repository conventions and engineering guardrails
-- [datasets/1.1 Datasets.md](datasets/1.1%20Datasets.md): dataset index
-- [experiments/1.2 Experiments.md](experiments/1.2%20Experiments.md): experiment index
-- [publications/papers/1.3 Papers.md](publications/papers/1.3%20Papers.md): paper index
-- [research/literature/README.md](research/literature/README.md): centralized literature index
-- [docs/README.md](docs/README.md): project documentation
-- [README.md](README.md): Chinese project overview
-- [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json): GitHub Codespaces / Dev Container definition
-- [scripts/setup.sh](scripts/setup.sh): cloud workspace bootstrap script
-- [scripts/check.sh](scripts/check.sh): unified local and CI check entry
-- [.github/workflows/check.yml](.github/workflows/check.yml): GitHub Actions verification workflow
-- [.gitlab-ci.yml](.gitlab-ci.yml): GitLab CI merge request pipeline
-- `configs/`: YAML experiment configurations
-- `figures/`: rendered figures and matching editable sources
-- `scripts/`: PEP 723 experiment entry points using `run_from_config`, plus `setup.sh` and `check.sh`
-- `src/{{ package_name }}/`: core project Python package
-- `utils/`: shared low-level utilities
-- `tools/lint/`: repository-wide static checks
-- `tests/`: unit and lint regression tests
+[Getting started](docs/README.md#english) · [Research layout](docs/README.md#research-layout) · [Checks](docs/README.md#checks) · [Research index](1%20{{ project_name | replace(' ', '%20') }}.md)

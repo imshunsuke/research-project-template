@@ -62,7 +62,7 @@ run_lint() {
             bash -n .githooks/pre-commit || die ".githooks/pre-commit has invalid shell syntax" "fix the hook syntax and re-run bash -n .githooks/pre-commit"
         fi
     fi
-    run_python -m compileall -q src utils tools tests scripts || die "Python compile check failed" "fix the reported syntax error and re-run python3 -m compileall src utils tools tests scripts"
+    run_python -m compileall -q src utils tools tests scripts examples || die "Python compile check failed" "fix the reported syntax error and re-run python3 -m compileall src utils tools tests scripts examples"
 }
 
 run_tests() {

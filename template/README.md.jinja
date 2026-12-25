@@ -1,86 +1,9 @@
 # {{ project_name }}
 
-[中文](README.md) | [English](README.en.md)
+[中文](README.md) · [English](README.en.md) · [项目手册](docs/README.md)
 
 {{ description }}
 
-维护者：{{ author_name }}
+维护者为 {{ author_name }}。
 
-## 本地设置
-
-启用仓库提交 hooks，并运行完整检查：
-
-```sh
-make hooks
-make check
-bash scripts/check.sh
-```
-
-## 云端工作区与 GitHub Codespaces
-
-- **GitHub Codespaces / Dev Containers**（[.devcontainer/devcontainer.json](.devcontainer/devcontainer.json)）：提供 Python `{{ python_min_version }}` 容器（`mcr.microsoft.com/devcontainers/python:{{ python_min_version }}`），安装 `uv`，并在容器创建后通过 `postCreateCommand` 自动运行 `bash scripts/setup.sh`。
-- **引导入口**（[scripts/setup.sh](scripts/setup.sh)）：Codespaces 与全新云端或本地克隆共用的幂等设置脚本。在仓库根目录运行 `./scripts/setup.sh`，检查或安装 `uv`，确保 Python `{{ python_min_version }}`，用 `tools/lint/ci-requirements.txt` 创建或更新 `.venv`，配置本地 Git hooks，并运行 `make check`。它不保存凭据、数据集、模型权重或机器相关路径。
-
-## 持续集成
-
-- **GitHub Actions**（[.github/workflows/check.yml](.github/workflows/check.yml)）：配合 Codespaces 和 `scripts/setup.sh`，在每次 `push` 和 `pull_request` 时用 Python `{{ python_min_version }}` 和 `uv` 非交互运行 `bash scripts/check.sh`。
-- **GitLab CI**（[.gitlab-ci.yml](.gitlab-ci.yml)）：保留给 `merge_request_event` 流水线。
-
-## 从模板更新
-
-在干净的 Git 工作区中，用 Copier 拉取模板约束更新：
-
-```sh
-uvx copier update --defaults
-```
-
-Copier 会基于 `.copier-answers.yml` 做三方合并，因此 `configs/*.yaml` 和 `research/notes/*.md` 这类本地文件会保留。
-
-## 哪些内容不进入 Git
-
-[忽略规则](.gitignore)按路径和文件名生效。已跟踪的文件仍会被跟踪，提交前请用 `git diff --cached` 检查配置中是否含有密钥。
-
-- 将原始数据放在 `datasets/raw/` 或 `datasets/<名称>/raw/`。清单可放在 `datasets/manifests/`，也可在原始数据旁保留 `manifest.json`、`manifest.yaml`、`source.json` 和 `*.sha256` 等文件。
-- 将本地凭据放在 `.env` 或 `secrets/`，只提交脱敏的 `.env.example` 和可共享的配置。常见权重文件（如 `*.safetensors`、`*.pt`、`*.ckpt`）会被忽略。
-- 运行日志放在 `logs/` 或使用 `*.log` 文件。实验结果可在 `experiments/` 中保留 CSV、JSON、Parquet 等格式，论文图表和对应的 LaTeX 源文件也可提交。
-
-以下内容留在本地。
-
-- `.venv/`、构建产物和工具缓存（`__pycache__/`、`.pytest_cache/`、`.ruff_cache/`、`.mypy_cache/`）
-- `.obsidian/` 本地工作区文件（共享设置放在 `obsidian.yaml`）
-- 根目录的 `tmp/` 用于缓存和临时产物。重新克隆后运行 `scripts/setup.sh` 或 `mkdir -p tmp` 即可补建。
-- 凭据、token 和 `.env` 文件
-- 大型数据集、模型检查点/权重，以及跟踪运行（`mlruns/`、`mlartifacts/`）
-- `.DS_Store` 这类操作系统文件
-
-## 研究记录
-
-- **已有研究发现了什么？** 在[文献索引](research/literature/README.md)登记来源，在 [research/notes/](research/notes/) 整理笔记和比较。
-- **[能否复现他人的结果？](research/reproductions/)** 在 `research/reproductions/<项目>/` 记录上游版本、输入、命令、预期结果、实测结果和差异。
-- **[自己的想法值得继续吗？](research/explorations/)** 在 `research/explorations/<方向>/<试验>/` 用一页说明问题、设计、结果、局限、下一步决定和复算方法。即使停止投入，也可以独立留档。
-- **研究假设在指定条件下成立吗？** 在[正式实验索引](experiments/1.2%20Experiments.md)登记对照条件、指标、运行配置与结果。用仓库相对路径引用前期探索或复现记录。
-
-每项研究可按需用 `configs/` 保存配置快照，`results/` 保存结果及出处，`tables/` 保存 LaTeX 源文件和渲染成品。运行器从项目根目录的 `configs/` 加载命名的 YAML 配置。
-
-## 项目结构
-
-- [1 {{ project_name }}.md](1%20{{ project_name | replace(' ', '%20') }}.md)：根编号研究索引
-- [AGENTS.md](AGENTS.md)：仓库约定和工程约束
-- [datasets/1.1 Datasets.md](datasets/1.1%20Datasets.md)：数据集索引
-- [experiments/1.2 Experiments.md](experiments/1.2%20Experiments.md)：实验索引
-- [publications/papers/1.3 Papers.md](publications/papers/1.3%20Papers.md)：论文索引
-- [research/literature/README.md](research/literature/README.md)：集中文献索引
-- [docs/README.md](docs/README.md)：项目文档
-- [README.en.md](README.en.md)：英文说明
-- [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json)：GitHub Codespaces / Dev Container 定义
-- [scripts/setup.sh](scripts/setup.sh)：云端工作区引导脚本
-- [scripts/check.sh](scripts/check.sh)：统一的本地与 CI 检查入口
-- [.github/workflows/check.yml](.github/workflows/check.yml)：GitHub Actions 验证工作流
-- [.gitlab-ci.yml](.gitlab-ci.yml)：GitLab CI merge request 流水线
-- `configs/`：YAML 实验配置
-- `figures/`：渲染后的图和对应的可编辑源文件
-- `scripts/`：使用 `run_from_config` 的 PEP 723 实验入口，以及 `setup.sh` 和 `check.sh`
-- `src/{{ package_name }}/`：核心项目 Python 包
-- `utils/`：共享底层工具
-- `tools/lint/`：仓库级静态检查
-- `tests/`：单元测试和 lint 回归测试
+[开始使用](docs/README.md#开始使用) · [研究目录](docs/README.md#研究目录) · [提交前检查](docs/README.md#提交前检查) · [研究主页](1%20{{ project_name | replace(' ', '%20') }}.md)

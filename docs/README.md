@@ -1,19 +1,51 @@
-# Template documentation
+# 模板使用手册
 
-This repository generates research projects with a shared directory layout, Obsidian settings, link checks, initialization, and GitHub Actions.
+[English](#english) · [生成项目的完整指南](../template/docs/README.md) · [返回首页](../README.md)
 
-## Initialize
+## 创建项目
 
-```sh
-./scripts/init_project.sh /path/to/my-project --name "My Research Project"
-```
-
-Copier is used so later projects can run `uvx copier update --defaults`. Users do not need to learn Copier flags for the first initialization.
-
-## Check
+准备 Git 和 [uv](https://docs.astral.sh/uv/)，在模板根目录执行下列命令。目标目录应放在模板仓库之外。
 
 ```sh
+./scripts/init_project.sh ../my-project --name "My Research Project" --slug my-project
+cd ../my-project
 make check
 ```
 
-The template check initializes an empty project in a temporary directory and runs the generated project's unified check entry.
+[初始化脚本](../scripts/init_project.sh)调用 [research-init](../bin/research-init)。默认创建独立 Git 仓库，配置提交钩子并生成首个提交。项目名称用于笔记标题，slug 决定发行名称，Python 包名默认将连字符换成下划线。
+
+- 用 `--author`、`--description` 和 `--python-version` 指定作者、描述和 Python 版本，默认版本为 3.12。
+- 新项目包含 `benchmarks/` 和 `examples/`。`models/` 已列入白名单，默认不生成。需要共享或发布模型信息时，按[项目手册](../template/docs/README.md#研究目录)自行创建。
+- 用 `--interactive` 交互填写参数，或用 `--vcs-ref` 选择模板提交。
+- 对已初始化的项目再次运行，默认只补缺失文件。`--force` 会覆盖已有的同名模板文件。
+- `--no-git-init` 跳过建仓和初始提交。检查依赖 Git，运行检查前需先建仓。
+
+## 更新项目
+
+在生成的项目里确认 `git status --short` 没有输出，保留 `.copier-answers.yml`，运行 `uvx copier update --defaults`。检查三方合并的差异和冲突，再运行 `make check`。使用本地模板路径时，先同步模板仓库。
+
+## 维护模板
+
+[template/](../template/) 是生成内容的来源。[copier.yml](../copier.yml) 定义参数。根目录的 `docs/` 说明如何维护模板，[template/docs/](../template/docs/) 是使用者生成后看到的手册。新增目录时同步更新目录白名单和初始化测试。基准、模型和示例的内部格式由具体项目选择。
+
+提交 PR 前执行 `make check`。它会调用 [scripts/check.sh](../scripts/check.sh)，检查脚本和 Python 语法，运行模板测试，再在临时目录生成空项目并执行项目检查。[GitHub Actions](../.github/workflows/check.yml) 使用同一入口。
+
+## English
+
+Install Git and [uv](https://docs.astral.sh/uv/). Run these commands from the template root with a destination outside this repository.
+
+```sh
+./scripts/init_project.sh ../my-project --name "My Research Project" --slug my-project
+cd ../my-project
+make check
+```
+
+The [initializer](../bin/research-init) sets up Git, hooks and a baseline commit. The slug supplies the distribution name and its hyphens become underscores in the default import name. Use `--author`, `--description` and `--python-version` (default 3.12), or `--interactive`. Select a revision with `--vcs-ref`. Repeating initialization fills missing files. Use `--force` only when overwriting matching files is intended. With `--no-git-init`, initialize Git before running checks.
+
+New projects include `benchmarks/` and `examples/`. The optional `models/` directory is already on the allowlist. Create it only when sharing or publishing model metadata, as described in the [project guide](../template/docs/README.md#research-layout).
+
+To update, synchronize the template if it is local. In a clean generated repository keep `.copier-answers.yml`, run `uvx copier update --defaults`, review the three-way merge and run `make check`.
+
+## Maintenance
+
+Edit [Copier settings](../copier.yml) and [template files](../template/). Keep directory approvals and initialization tests in sync. The [project guide](../template/docs/README.md#english) covers everyday use. Run `make check` before a PR. The [same check as CI](../scripts/check.sh) validates syntax, runs template tests, generates a temporary project and checks that project.
