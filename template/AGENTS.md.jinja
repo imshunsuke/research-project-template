@@ -30,11 +30,11 @@ bash scripts/check.sh
 - `configs/`: named YAML experiment configurations.
 - `docs/`: project documentation that is outside the numbered note tree.
 - `figures/`: rendered figures and matching editable sources.
-- `research/notes/`: working research notes.
-- `research/literature/`: literature index.
-- `datasets/`, `experiments/`, `publications/`, `research/`: research records, figures, papers, and notes.
+- `datasets/` holds datasets and `publications/` holds papers and reports.
+- Follow the [research directory guide](README.en.md#research-records). Use `research/literature/` for sources, `research/notes/` for reviews, `research/reproductions/<project>/` for reproducing others' results and `research/explorations/<topic>/<study>/` for testing new ideas.
+- Keep completed explorations in place. When a formal study follows, cite the archive path as inline code in the numbered `experiments/` index. Put disposable files in the Git-ignored root `tmp/`.
 
-Register any new directory in [tools/lint/allowed-directories.txt](tools/lint/allowed-directories.txt) and verify with `python3 tools/lint/check_directories.py`.
+Register each new versioned directory, including topic and study subdirectories, in [tools/lint/allowed-directories.txt](tools/lint/allowed-directories.txt) and verify with `python3 tools/lint/check_directories.py`.
 
 ## Code and Lint Guardrails
 

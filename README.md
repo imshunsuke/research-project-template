@@ -39,6 +39,10 @@
 uvx copier copy /path/to/research-project-template /path/to/my-project
 ```
 
+## 研究记录放在哪里
+
+在 `research/notes/` 整理已有研究，在 `research/reproductions/<项目>/` 复现他人的结果，在 `research/explorations/<方向>/<试验>/` 小规模验证自己的想法。探索完成后可以独立留档。需要系统验证假设时，再在 `experiments/` 登记正式实验。
+
 ## 更新已有项目
 
 生成后的项目会把模板来源记录在 `.copier-answers.yml`。在生成项目的 Git 仓库内、且工作区干净时运行：
@@ -67,6 +71,7 @@ Copier 会做三方合并，因此本地新增和修改（例如 `configs/*.yaml
 
 - `.venv/` 和 Python 缓存（`__pycache__/`、`.pytest_cache/`、`.ruff_cache/`、`.mypy_cache/`）
 - `.obsidian/`（本地 Obsidian 工作区状态；共享设置放在 `obsidian.yaml`）
+- 根目录的 `tmp/` 存放可丢弃的临时文件。Copier 生成项目时会创建它，重新克隆后运行 `scripts/setup.sh` 会补建它。
 - 凭据、API key 和 `.env` 密钥
 - 原始数据集、模型权重和实验跟踪输出（`mlruns/`、`mlartifacts/`）
 - 操作系统元数据（`.DS_Store`）
