@@ -32,6 +32,19 @@ class ArchitectureTests(unittest.TestCase):
         count = architecture.validate(architecture.sources(False))
         self.assertGreaterEqual(count, 5)
 
+    def test_examples_use_the_package_without_becoming_a_dependency(self):
+        sample = (Path("examples/quickstart.py"), "from {{ package_name }} import config")
+        self.assertEqual(architecture.validate([sample]), 1)
+        with self.assertRaisesRegex(ValueError, "cannot import"):
+            architecture.validate([(sample[0], "from tools import internal")])
+
+    def test_library_cannot_depend_on_standalone_examples(self):
+        with patch.object(architecture, "PACKAGE_NAME", "library"), patch.dict(
+            architecture.LAYERS, {"library": {"library", "utils"}}
+        ):
+            with self.assertRaisesRegex(ValueError, "cannot import examples"):
+                architecture.validate([(Path("src/library/model.py"), "import examples.quickstart")])
+
     def test_forbidden_imports_report_path_line_and_fix(self):
         for path, src, reason in (
             ("utils/io.py", "from {{ package_name }} import config", "cannot import"),

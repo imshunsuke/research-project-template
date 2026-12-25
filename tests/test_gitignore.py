@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class GeneratedGitignoreTests(unittest.TestCase):
     def test_default_staging_separates_local_files_from_research_records(self):
         ignored = {
+            "research/literature/paper.pdf", "research/literature/notes.md",
             ".env", ".env.local", "configs/.env.production", "credentials.json",
             "configs/secrets.yaml", "secrets/manifest.json", "keys/api.key",
             "private.pem", "cert.p12", "id_ed25519", "auth/service-account.json",
@@ -27,6 +28,8 @@ class GeneratedGitignoreTests(unittest.TestCase):
             "mlruns/run/metrics", "mlartifacts/model/data", ".obsidian/workspace.json",
         }
         kept = {
+            "research/notes/reading.md", "benchmarks/manifest.json", "models/model.yaml",
+            "examples/quickstart.py",
             ".env.example", "configs/.env.template", "configs/runs/train.yaml",
             "configs/logs/console.yaml", "configs/wandb/tracking.yml", "configs/credentials.example.json",
             "models/config.json", "models/model.safetensors.index.json", "checkpoints/manifest.json",

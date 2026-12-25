@@ -3,6 +3,8 @@ import subprocess
 import tempfile
 import unittest
 
+from template.tools.lint import check_links
+
 
 ROOT = Path(__file__).resolve().parents[1]
 INIT = ROOT / "scripts/init_project.sh"
@@ -20,6 +22,11 @@ def run(cmd, cwd=None, env=None):
 
 
 class TemplateInitTests(unittest.TestCase):
+    def test_source_documentation_links_before_rendering(self):
+        errors, checked = check_links.check(root=ROOT)
+        self.assertEqual(errors, [])
+        self.assertGreater(checked, 0)
+
     def test_empty_directory_initialization_succeeds(self):
         with tempfile.TemporaryDirectory() as temp:
             dest = Path(temp) / "empty-project"
@@ -33,6 +40,9 @@ class TemplateInitTests(unittest.TestCase):
                 "README.en.md",
                 "AGENTS.md",
                 "docs/README.md",
+                "benchmarks",
+                "examples",
+                "models",
                 "figures",
                 "scripts/check.sh",
                 "tests",
@@ -46,12 +56,21 @@ class TemplateInitTests(unittest.TestCase):
                 "tmp",
             ):
                 self.assertTrue((dest / relative).exists(), msg=relative)
-            tracked = run(["git", "ls-files", "--", "research", "tmp"], cwd=dest)
+            tracked = run(["git", "ls-files", "--", "research", "tmp", "benchmarks", "examples", "models"], cwd=dest)
             self.assertEqual(tracked.returncode, 0, msg=tracked.stderr)
             paths = tracked.stdout.splitlines()
-            for archive in ("research/explorations/", "research/reproductions/"):
+            for archive in ("research/explorations/", "research/reproductions/", "benchmarks/", "examples/", "models/"):
                 self.assertTrue(any(path.startswith(archive) for path in paths), msg=archive)
             self.assertFalse(any(path.startswith("tmp/") for path in paths), msg=paths)
+            self.assertEqual(
+                [name for name in paths if name.startswith("research/literature/")],
+                ["research/literature/README.md"],
+            )
+            for readme in ("README.md", "README.en.md", "AGENTS.md"):
+                self.assertIn("docs/README.md", (dest / readme).read_text(encoding="utf-8"))
+            guide = (dest / "docs/README.md").read_text(encoding="utf-8")
+            for directory in ("benchmarks", "models", "examples"):
+                self.assertIn(f"](../{directory}/)", guide)
             self.assertFalse((dest / "notes").exists())
             self.assertFalse((dest / "literature").exists())
             self.assertTrue((dest / ".git").exists())

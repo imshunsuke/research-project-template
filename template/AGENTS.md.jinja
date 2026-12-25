@@ -1,50 +1,8 @@
 # {{ project_name }} Engineering Guidelines
 
-All repository commands run from the repository root.
+Use the [project guide](docs/README.md#english) for directory ownership, setup and validation. Keep project instructions in `docs/`. Run commands from the repository root.
 
-## Environment and Hooks
-
-Activate local Git hooks once after cloning:
-
-```sh
-git config --local core.hooksPath .githooks
-```
-
-Run repository checks and tests with:
-
-```sh
-make check
-bash scripts/check.sh
-```
-
-- **Codespaces / Dev Containers** ([.devcontainer/devcontainer.json](.devcontainer/devcontainer.json)) launch a Python `{{ python_min_version }}` container with `uv` and automatically invoke [scripts/setup.sh](scripts/setup.sh) via `postCreateCommand`.
-- **[scripts/setup.sh](scripts/setup.sh)** is the idempotent workspace bootstrap script shared by Codespaces and fresh manual/cloud clones (`uv`, Python `{{ python_min_version }}`, `.venv`, `.githooks`, and `make check`).
-- **GitHub Actions** ([.github/workflows/check.yml](.github/workflows/check.yml)) runs `bash scripts/check.sh` on `push` and `pull_request`, while **GitLab CI** ([.gitlab-ci.yml](.gitlab-ci.yml)) is retained for `merge_request_event` pipelines.
-
-## Directory Boundaries
-
-- `utils/`: shared helper utilities with no dependency on `{{ package_name }}`, `tools`, `scripts`, or `tests`.
-- `src/{{ package_name }}/`: core research library code; may import `utils` only.
-- `tools/`: standalone CLI tools and repository linters under `tools/lint/`.
-- `scripts/`: experiment entry points declaring PEP 723 metadata and calling `run_from_config` from `{{ package_name }}.config`, plus `scripts/setup.sh` for workspace bootstrap and `scripts/check.sh` for repository checks.
-- `configs/`: named YAML experiment configurations.
-- `docs/`: project documentation that is outside the numbered note tree.
-- `figures/`: rendered figures and matching editable sources.
-- `datasets/` holds datasets and `publications/` holds papers and reports.
-- Follow the [research directory guide](README.en.md#research-records). Use `research/literature/` for sources, `research/notes/` for reviews, `research/reproductions/<project>/` for reproducing others' results and `research/explorations/<topic>/<study>/` for testing new ideas.
-- Keep completed explorations in place. When a formal study follows, cite the archive path as inline code in the numbered `experiments/` index. Put disposable files in the Git-ignored root `tmp/`.
-
-Register each new versioned directory, including topic and study subdirectories, in [tools/lint/allowed-directories.txt](tools/lint/allowed-directories.txt) and verify with `python3 tools/lint/check_directories.py`.
-
-## Code and Lint Guardrails
-
-- No code comments are permitted in checked source files (except line-1 shebangs and valid PEP 723 `# /// script` headers); write self-explanatory code and docstrings instead.
-- Do not modify `sys.path` or `PYTHONPATH`; import packages via editable installation (`pip install -r tools/lint/ci-requirements.txt`).
-- Keep `.obsidian/` ignored by Git and maintain shared plugin and graph settings in [obsidian.yaml](obsidian.yaml) with node paths listed in [tools/lint/graph-nodes.txt](tools/lint/graph-nodes.txt).
-
-## Notes, Visuals, and Markdown Approvals
-
-- Author new or redrawn figures and tables as editable `.tex` sources in the same directory and stem as their rendered `.pdf`/image output (`tools/lint/check_visual_sources.py`).
-- Place all bibliographies in [research/literature/README.md](research/literature/README.md), ordered by descending date without duplicate URLs (`tools/lint/check_note_tree.py`).
-- Check Markdown, image, and attachment links with `python3 tools/lint/check_links.py`.
-- New Markdown paths require explicit approval registered in `git rev-parse --git-path info/approved-markdown-paths` locally or `APPROVED_MARKDOWN_PATHS_FILE` in CI (`tools/lint/check_markdown_approval.py`).
+- Register new versioned directories in [the allowlist](tools/lint/allowed-directories.txt). Get explicit approval for new Markdown paths.
+- Keep shared logic in `src/{{ package_name }}/`. Examples use the public package. Store benchmark definitions in `benchmarks/` and model references in `models/`.
+- Keep the [literature index](research/literature/README.md) link-only. Keep local work in `tmp/` and personal Obsidian state in `.obsidian/`.
+- Run `make check` before delivery.

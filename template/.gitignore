@@ -1,3 +1,6 @@
+/research/literature/*
+!/research/literature/README.md
+
 /datasets/**/raw/**
 /data/raw/**
 !**/raw/**/
