@@ -1,0 +1,16 @@
+# {{ project_name }}
+
+[English](README.en.md)
+
+{{ description }}
+
+## 安装与测试
+
+使用 Python {{ python_min_version }} 或更高版本，在新建的虚拟环境中从项目根目录执行以下命令。
+
+```sh
+python -m pip install .
+python -I -m unittest discover -s tests
+```
+
+测试从已安装的包导入配置模块，检查配置名称的校验逻辑。

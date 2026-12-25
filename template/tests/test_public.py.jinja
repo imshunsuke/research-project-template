@@ -1,0 +1,9 @@
+import unittest
+
+from {{ package_name }}.config import load_config
+
+
+class PublicPackageTests(unittest.TestCase):
+    def test_configuration_names_cannot_escape_the_config_directory(self):
+        with self.assertRaisesRegex(ValueError, "invalid config name"):
+            load_config("../outside")

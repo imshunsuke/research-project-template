@@ -20,6 +20,10 @@ make check
 - 对已初始化的项目再次运行，默认只补缺失文件。`--force` 会覆盖已有的同名模板文件。
 - `--no-git-init` 跳过建仓和初始提交。检查依赖 Git，运行检查前需先建仓。
 
+## 导出开源版本
+
+在生成的项目里维护 `tools/release-files.txt`，从审核过的提交依次运行 `make release-check`、`make release-test`、`make release-export`。默认白名单与团队协作文件相互独立。详见[项目手册的开源导出步骤](../template/docs/README.md#开源导出)。
+
 ## 更新项目
 
 在生成的项目里确认 `git status --short` 没有输出，保留 `.copier-answers.yml`，运行 `uvx copier update --defaults`。检查三方合并的差异和冲突，再运行 `make check`。使用本地模板路径时，先同步模板仓库。
@@ -43,6 +47,8 @@ make check
 The [initializer](../bin/research-init) sets up Git, hooks and a baseline commit. The slug supplies the distribution name and its hyphens become underscores in the default import name. Use `--author`, `--description` and `--python-version` (default 3.12), or `--interactive`. Select a revision with `--vcs-ref`. Repeating initialization fills missing files. Use `--force` only when overwriting matching files is intended. With `--no-git-init`, initialize Git before running checks.
 
 New projects include `benchmarks/` and `examples/`. The optional `models/` directory is already on the allowlist. Create it only when sharing or publishing model metadata, as described in the [project guide](../template/docs/README.md#research-layout).
+
+For a public snapshot, review `tools/release-files.txt` in the generated project and follow the [public export guide](../template/docs/README.md#public-export). Run `make release-check`, `make release-test` and `make release-export` from the generated project.
 
 To update, synchronize the template if it is local. In a clean generated repository keep `.copier-answers.yml`, run `uvx copier update --defaults`, review the three-way merge and run `make check`.
 

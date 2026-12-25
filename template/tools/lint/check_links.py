@@ -48,8 +48,12 @@ def check(staged=False, root=None):
     """Return error lines for broken Markdown, image, and attachment links."""
     repo_root = ROOT if root is None else Path(root)
     ensure_git_repo(repo_root)
+    return check_files(repo_root, repo_file_set(staged=staged, root=repo_root), staged)
+
+
+def check_files(repo_root, repo_files, staged=False):
+    """Check links against a worktree, staged index, or standalone snapshot."""
     resolved_root = repo_root.resolve()
-    repo_files = repo_file_set(staged=staged, root=repo_root)
     errors = []
     checked = 0
     for name in sorted(item for item in repo_files if item.lower().endswith(".md")):
