@@ -1,6 +1,6 @@
 # 项目手册
 
-[English](#english) · [研究目录](#研究目录) · [提交前检查](#提交前检查) · [开源导出](#开源导出)
+[English](#english) · [云端接力](#云端接力) · [研究目录](#研究目录) · [提交前检查](#提交前检查) · [开源导出](#开源导出)
 
 ## 开始使用
 
@@ -11,6 +11,47 @@
 ```
 
 [Codespaces 和 Dev Containers](../.devcontainer/) 会自动执行同一脚本。使用 Obsidian 时，把项目根目录作为库打开，从根目录的编号主页进入数据集、实验和论文索引。[obsidian.yaml](../obsidian.yaml) 和 `tools/lint/graph-nodes.txt` 由团队共享，个人设置留在 `.obsidian/`。
+
+## 云端接力
+
+换一台空机器，打开新对话。接手人应能从远端分支看懂进度，取回同一批数据，并复算一个已知结果。
+
+| 平台 | 首次接入 |
+| --- | --- |
+| [Codex Cloud](https://learn.chatgpt.com/docs/environments/cloud-environments) | 关联仓库，在环境准备阶段执行 `bash scripts/setup.sh`，测试并发布环境。依赖变更后更新环境并用新任务验证。 |
+| [Grok Build](https://docs.grok.com/build/agents-window/cloud-agent/configuration-in-code) | 单仓库云环境使用 [.cursor/environment.json](../.cursor/environment.json)。确认环境指向默认分支上的这个文件。 |
+| [Antigravity Remote Agents](https://antigravity.google/docs/remote-agents/) | 使用 [.agents/environment.json](../.agents/environment.json)。可用 `/env-setup` 检查，项目级脚本无需重复安装。 |
+
+三者共用同一安装脚本。准备 Bash、Git、Make 和下载依赖所需的网络。环境快照用于加速。把代码、配置、`uv.lock`、实验清单和[交接记录](handoff.json)通过 PR 同步到 Git。用 `goal`、`verified`、`next` 写清目标、已验证结论与下一条命令，`tracker` 可链接 Issue 或 Linear。没有保存实验时 `run` 留为 `null`。并行任务各用独立分支和运行编号。
+
+### 保存实验
+
+在平台配置 `RESEARCH_STORE`，所有接手人使用同一项目专属位置。可选仓库外已挂载的持久目录绝对路径，或 `s3://bucket/project`。后者需要 [AWS CLI](https://docs.aws.amazon.com/cli/latest/reference/s3/cp.html) 和运行阶段的对象存储访问权限。使用 [Cloudflare R2](https://developers.cloudflare.com/r2/examples/aws/aws-cli/) 时配置 S3 端点和区域 `auto`。凭据由平台按需提供，恢复只需读取。安装和 CI 使用合成数据，无需真实凭据。
+
+先提交实际运行的代码、配置和锁文件。工作区干净后，对已写完的文件执行以下命令。各文件参数可重复，至少提供一个文件。这里假设实验已产生示例中的文件。
+
+```sh
+.venv/bin/python -m tools.artifacts save trial-01 --config configs/trial.yaml \
+  --input datasets/raw/sample.csv --checkpoint tmp/runs/step.json --output tmp/runs/result.json
+```
+
+工具逐个上传并读回校验，在 `experiments/manifests/trial-01.json` 记录提交、相对路径和 SHA-256。只保存显式指定且未跟踪的文件。用新编号保存下一次进度。更新交接记录，将 `run` 设为 `"trial-01"`，连同清单提交并推送。确认远端可访问后再释放机器。未上传的临时文件会随机器消失。
+
+### 换机验收
+
+在没有旧缓存的环境中克隆交接分支，注入同一存储的读权限，执行以下命令。
+
+```sh
+bash scripts/setup.sh
+make status
+make resume
+git status --porcelain
+```
+
+- `make status` 显示进度与原始提交。无运行记录时跳过 `make resume`。`make recovery-check` 可单独演练合成数据恢复，已纳入 `make check`。
+- `make resume` 先检查配置、锁文件和全部对象，再恢复缺失文件。内容冲突时保留现有文件并报错。预留暂存空间，目标文件系统需支持硬链接。可用 `.venv/bin/python -m tools.artifacts verify trial-01` 仅读回校验，或将 `verify` 换成 `restore` 恢复指定记录。
+- 最后一条命令应无输出。对照清单核实代码版本，按交接记录运行项目自己的复算或续跑命令，核对预期指标和容差，在 PR 记录提交、运行编号和实测值。工具只恢复文件，实验程序需要自行支持读取检查点。
+- 公开导出排除交接记录、运行清单和云端配置。分享结果时另行审核文件名、数据许可和访问权限。
 
 ## 研究目录
 
@@ -33,7 +74,7 @@
 
 ## 提交前检查
 
-运行 `make check`，或用 `make lint` 和 `make test` 单独排查。[GitHub Actions](../.github/workflows/) 通过 `scripts/check.sh` 执行本地检查，GitLab CI 检查合并请求。
+运行 `make check`，或用 `make lint` 和 `make test` 单独排查。[GitHub Actions](../.github/workflows/) 运行 `bash scripts/setup.sh` 并核对工作区干净，GitLab CI 检查合并请求。
 
 - 新增目录要逐层登记到 `tools/lint/allowed-directories.txt`。新增 Markdown 路径经明确批准后写入 `git rev-parse --git-path info/approved-markdown-paths` 返回的文件，GitLab 合并请求使用 `APPROVED_MARKDOWN_PATHS_FILE`。
 - [检查工具](../tools/lint/) 会核对模块依赖、代码注释、笔记层级、链接、文献顺序、图表源文件和图谱。源码仅保留首行 shebang 和合法的 PEP 723 脚本元数据注释。按报错中的路径和行号修复，再运行检查。
@@ -66,9 +107,19 @@ make release-export RELEASE_DIR=../my-project-public
 
 ## English
 
-[Research layout](#research-layout) · [Checks](#checks) · [Public export](#public-export)
+[Cloud recovery](#cloud-recovery) · [Research layout](#research-layout) · [Checks](#checks) · [Public export](#public-export)
 
 Run `./scripts/setup.sh` from the project root after cloning. It prepares uv, Python, dependencies and Git hooks, then runs checks. Codespaces and Dev Containers run it automatically. Open the root as an Obsidian vault. Share `obsidian.yaml` and the graph node list. Keep `.obsidian/` local.
+
+## Cloud recovery
+
+Set up Bash, Git, Make and network access for installation. In [Codex Cloud](https://learn.chatgpt.com/docs/environments/cloud-environments), attach the repository, run `bash scripts/setup.sh`, test and publish the environment. Refresh it after dependency changes and check a new task. For single-repository [Grok Build](https://docs.grok.com/build/agents-window/cloud-agent/configuration-in-code) environments, select the committed `.cursor/environment.json`. [Antigravity Remote Agents](https://antigravity.google/docs/remote-agents/) use `.agents/environment.json`. Both run the same setup script.
+
+1. Track the goal, verified findings and next command in [handoff.json](handoff.json). Optionally link an issue in `tracker`. Keep `run` null until a run is saved. Use separate branches and unique IDs for parallel tasks.
+2. Set `RESEARCH_STORE` to a persistent absolute directory outside the checkout or `s3://bucket/project` with AWS CLI and scoped runtime credentials. Configure the endpoint and region for [R2](https://developers.cloudflare.com/r2/examples/aws/aws-cli/). Use the same location and read access on the new machine. Keep secrets outside Git.
+3. Commit the code, configuration and `uv.lock`. From a clean tree, [save explicit, closed files](#保存实验). Repeat flags for multiple files. The tool reads back each object and records paths, hashes and the Git revision in `experiments/manifests/<run>.json`. Set `run` to that ID and push the handoff and manifest together. Unsaved scratch files are disposable. Private handoff, manifests and agent settings stay out of public exports.
+4. Clone the remote branch on a fresh machine. Run `bash scripts/setup.sh`, `make status` and, for a saved run, `make resume`. Check for a clean Git tree. Recovery validates configuration, lock and object hashes before writing missing files. Conflicts stop recovery. Allow temporary disk space and hard links. Use `.venv/bin/python -m tools.artifacts verify RUN` to check storage or `restore RUN` for another ID.
+5. Confirm the code revision, then run the project's own checkpoint loader or recomputation command. Record the actual result, expected tolerance and run ID in the PR. Setup includes `make check`. Its synthetic recovery tests also run separately with `make recovery-check` without private data or credentials.
 
 ## Research layout
 
@@ -82,7 +133,7 @@ Run `./scripts/setup.sh` from the project root after cloning. It prepares uv, Py
 
 ## Checks
 
-Run `make check` or isolate failures with `make lint` and `make test`. GitHub Actions uses `scripts/check.sh`. GitLab runs merge request checks. Register new directories in `tools/lint/allowed-directories.txt`. After explicit approval, list new Markdown paths in the file returned by `git rev-parse --git-path info/approved-markdown-paths` or in the GitLab file variable `APPROVED_MARKDOWN_PATHS_FILE`.
+Run `make check` or isolate failures with `make lint` and `make test`. GitHub Actions runs setup and checks for a clean tree. GitLab runs merge request checks. Register new directories in `tools/lint/allowed-directories.txt`. After explicit approval, list new Markdown paths in the file returned by `git rev-parse --git-path info/approved-markdown-paths` or in the GitLab file variable `APPROVED_MARKDOWN_PATHS_FILE`.
 
 Keep scratch data in `tmp/`, logs in `logs/`, and credentials in `.env` or `secrets/`. Review staged changes for embedded secrets. [Ignore rules](../.gitignore) only affect untracked files. On a clean tree, keep `.copier-answers.yml`, run `uvx copier update --defaults`, review the merge and rerun checks.
 

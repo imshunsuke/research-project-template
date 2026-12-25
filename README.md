@@ -8,4 +8,4 @@
 ./scripts/init_project.sh /path/to/my-project --name "My Research Project"
 ```
 
-[创建与更新](docs/README.md#创建项目) · [生成项目的目录与工作流](template/docs/README.md) · [维护与验证](docs/README.md#维护模板)
+[创建与更新](docs/README.md#创建项目) · [生成项目的目录与工作流](template/docs/README.md) · [云端接力](template/docs/README.md#云端接力) · [维护与验证](docs/README.md#维护模板)
