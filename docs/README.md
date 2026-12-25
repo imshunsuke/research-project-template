@@ -15,6 +15,7 @@ make check
 [初始化脚本](../scripts/init_project.sh)调用 [research-init](../bin/research-init)。默认创建独立 Git 仓库，配置提交钩子并生成首个提交。项目名称用于笔记标题，slug 决定发行名称，Python 包名默认将连字符换成下划线。
 
 - 用 `--author`、`--description` 和 `--python-version` 指定作者、描述和 Python 版本，默认版本为 3.12。
+- 新项目包含 `benchmarks/` 和 `examples/`。`models/` 已列入白名单，默认不生成。需要共享或发布模型信息时，按[项目手册](../template/docs/README.md#研究目录)自行创建。
 - 用 `--interactive` 交互填写参数，或用 `--vcs-ref` 选择模板提交。
 - 对已初始化的项目再次运行，默认只补缺失文件。`--force` 会覆盖已有的同名模板文件。
 - `--no-git-init` 跳过建仓和初始提交。检查依赖 Git，运行检查前需先建仓。
@@ -40,6 +41,8 @@ make check
 ```
 
 The [initializer](../bin/research-init) sets up Git, hooks and a baseline commit. The slug supplies the distribution name and its hyphens become underscores in the default import name. Use `--author`, `--description` and `--python-version` (default 3.12), or `--interactive`. Select a revision with `--vcs-ref`. Repeating initialization fills missing files. Use `--force` only when overwriting matching files is intended. With `--no-git-init`, initialize Git before running checks.
+
+New projects include `benchmarks/` and `examples/`. The optional `models/` directory is already on the allowlist. Create it only when sharing or publishing model metadata, as described in the [project guide](../template/docs/README.md#research-layout).
 
 To update, synchronize the template if it is local. In a clean generated repository keep `.copier-answers.yml`, run `uvx copier update --defaults`, review the three-way merge and run `make check`.
 

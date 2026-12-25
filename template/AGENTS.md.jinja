@@ -3,6 +3,6 @@
 Use the [project guide](docs/README.md#english) for directory ownership, setup and validation. Keep project instructions in `docs/`. Run commands from the repository root.
 
 - Register new versioned directories in [the allowlist](tools/lint/allowed-directories.txt). Get explicit approval for new Markdown paths.
-- Keep shared logic in `src/{{ package_name }}/`. Examples use the public package. Store benchmark definitions in `benchmarks/` and model references in `models/`.
+- Keep shared logic in `src/{{ package_name }}/`. Examples use the public package. Store benchmark definitions in `benchmarks/`. Record model settings in `configs/` and use the optional `models/` for shared or published model metadata.
 - Keep the [literature index](research/literature/README.md) link-only. Keep local work in `tmp/` and personal Obsidian state in `.obsidian/`.
 - Run `make check` before delivery.

@@ -42,7 +42,6 @@ class TemplateInitTests(unittest.TestCase):
                 "docs/README.md",
                 "benchmarks",
                 "examples",
-                "models",
                 "figures",
                 "scripts/check.sh",
                 "tests",
@@ -56,10 +55,10 @@ class TemplateInitTests(unittest.TestCase):
                 "tmp",
             ):
                 self.assertTrue((dest / relative).exists(), msg=relative)
-            tracked = run(["git", "ls-files", "--", "research", "tmp", "benchmarks", "examples", "models"], cwd=dest)
+            tracked = run(["git", "ls-files", "--", "research", "tmp", "benchmarks", "examples"], cwd=dest)
             self.assertEqual(tracked.returncode, 0, msg=tracked.stderr)
             paths = tracked.stdout.splitlines()
-            for archive in ("research/explorations/", "research/reproductions/", "benchmarks/", "examples/", "models/"):
+            for archive in ("research/explorations/", "research/reproductions/", "benchmarks/", "examples/"):
                 self.assertTrue(any(path.startswith(archive) for path in paths), msg=archive)
             self.assertFalse(any(path.startswith("tmp/") for path in paths), msg=paths)
             self.assertEqual(
@@ -69,13 +68,28 @@ class TemplateInitTests(unittest.TestCase):
             for readme in ("README.md", "README.en.md", "AGENTS.md"):
                 self.assertIn("docs/README.md", (dest / readme).read_text(encoding="utf-8"))
             guide = (dest / "docs/README.md").read_text(encoding="utf-8")
-            for directory in ("benchmarks", "models", "examples"):
+            for directory in ("benchmarks", "examples"):
                 self.assertIn(f"](../{directory}/)", guide)
             self.assertFalse((dest / "notes").exists())
             self.assertFalse((dest / "literature").exists())
             self.assertTrue((dest / ".git").exists())
             self.assertIn("[English](README.en.md)", (dest / "README.md").read_text(encoding="utf-8"))
             self.assertIn("[中文](README.md)", (dest / "README.en.md").read_text(encoding="utf-8"))
+
+    def test_models_directory_is_optional_and_preapproved(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "optional-models"
+            init = run([str(INIT), str(dest)], cwd=ROOT)
+            self.assertEqual(init.returncode, 0, msg=init.stdout + init.stderr)
+            models = dest / "models"
+            self.assertFalse(models.exists())
+            self.assertIn("`models/`", (dest / "docs/README.md").read_text(encoding="utf-8"))
+            allowlist = (dest / "tools/lint/allowed-directories.txt").read_text(encoding="utf-8")
+            self.assertIn("models", allowlist.splitlines())
+            models.mkdir()
+            (models / "baseline.yaml").write_text("revision: v1\n", encoding="utf-8")
+            check = run(["python3", "tools/lint/check_directories.py"], cwd=dest)
+            self.assertEqual(check.returncode, 0, msg=check.stdout + check.stderr)
 
     def test_init_rerun_does_not_overwrite_existing_files(self):
         with tempfile.TemporaryDirectory() as temp:

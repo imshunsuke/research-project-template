@@ -4,13 +4,13 @@
 
 ## 开始使用
 
-从项目根目录运行以下命令。首次克隆后，初始化脚本 会准备 uv、Python、项目依赖和 Git 钩子，并运行检查。已有环境可直接运行 `make check`。
+从项目根目录运行以下命令。首次克隆后，初始化脚本会准备 uv、Python、项目依赖和 Git 钩子，并运行检查。已有环境可直接运行 `make check`。
 
 ```sh
 ./scripts/setup.sh
 ```
 
-[Codespaces 和 Dev Containers](../.devcontainer/) 会自动执行同一脚本。使用 Obsidian 时，把项目根目录作为库打开，从根目录的编号主页进入数据集、实验和论文索引。[obsidian.yaml](../obsidian.yaml) 和`tools/lint/graph-nodes.txt` 由团队共享，个人设置留在 `.obsidian/`。
+[Codespaces 和 Dev Containers](../.devcontainer/) 会自动执行同一脚本。使用 Obsidian 时，把项目根目录作为库打开，从根目录的编号主页进入数据集、实验和论文索引。[obsidian.yaml](../obsidian.yaml) 和 `tools/lint/graph-nodes.txt` 由团队共享，个人设置留在 `.obsidian/`。
 
 ## 研究目录
 
@@ -20,7 +20,7 @@
 2. **能复现吗？值得继续吗？** 在 [reproductions/](../research/reproductions/) 按上游项目保存版本、命令、预期与实测差异。在 [explorations/](../research/explorations/) 按方向和试验记录问题、设计、结果、局限与下一步。探索可以独立留档。
 3. **怎样衡量能力？** [benchmarks/](../benchmarks/) 保存测试集版本、划分清单、评分协议和指标定义。例如 `benchmarks/task-v1.yaml` 固定评测范围。评分实现放在 [src/](../src/)，每次跑出的分数记在实验目录。
 4. **用什么训练？** [datasets/](../datasets/) 记录数据来源、构造、许可和训练划分。用 `datasets/manifests/` 保存清单，原始数据放在 `datasets/raw/` 或 `datasets/<名称>/raw/`。训练前核对训练样本和基准测试样本是否重叠。
-5. **用哪个模型？** [models/](../models/) 记录模型 ID、版本、权重地址、校验值和加载参数。例如 `models/baseline.yaml` 指向固定版本。权重留在外部存储，加载代码放在 `src/`。
+5. **用哪个模型？** 直接调用已有模型时，在 [configs/](../configs/) 的实验配置中记录模型 ID、版本和调用参数。根目录的 `models/` 是可选目录，默认不生成，已在白名单中。需要跨实验复用模型信息或发布模型时，可直接创建 `models/baseline.yaml`，记录版本、权重地址、校验值和加载参数。权重存放在外部，加载代码放在 `src/`。
 6. **结论来自哪次运行？** [experiments/](../experiments/) 按正式假设记录对照、指标、配置、结果与复算命令。例如一项对比实验同时引用上面的基准和模型版本，保留汇总结果，引用前期探索路径。
 7. **别人如何上手？** [examples/](../examples/) 放调用公开接口的最小可运行示例和小型非敏感输入。将运行命令和预期输出写在本手册。正式批量任务从 [scripts/](../scripts/) 启动，通用实现放在 `src/`。
 8. **如何交付？** [论文索引](../publications/papers/) 关联正文与实验，其他报告放在 [reports/](../publications/reports/)。[figures/](../figures/) 中的图表应同时保留同名 LaTeX 源文件、标题和渲染成品。Markdown 引用成品。
@@ -50,7 +50,7 @@ Run `./scripts/setup.sh` from the project root after cloning. It prepares uv, Py
 - **Prior work.** Store dated links in the [literature index](../research/literature/README.md), newest first within each section. Use `- Author (2026-01-01). [Title](https://example.org)` once per URL. Git ignores new files other than README.md here. Put analysis in `research/notes/` and downloaded PDFs in local storage.
 - **Early evidence.** Use `research/reproductions/<project>/` for upstream versions, commands and observed differences. Archive small trials under `research/explorations/<topic>/<study>/` with the question, design, findings, limitations and next decision.
 - **Evaluation.** [benchmarks/](../benchmarks/) defines frozen test splits, versions, protocols and metrics. Put scoring code in `src/`. [datasets/](../datasets/) records training data sources, licenses and splits. Check for overlap with test samples.
-- **Models.** [models/](../models/) records IDs, revisions, remote weight locations, checksums and loading options. Keep weight files in external storage and loading code in `src/`.
+- **Models.** When calling an existing model, record its ID, revision and parameters in the experiment configuration under [configs/](../configs/). The optional top-level `models/` directory is already on the allowlist and is omitted by default. To share metadata across experiments or publish a model, create `models/baseline.yaml` with the revision, weight URL, checksum and loading options. Keep weights in external storage and loading code in `src/`.
 - **Evidence.** In `experiments/`, cite the benchmark, model and configuration versions alongside the hypothesis, controls, results and replay command. Keep source data in `datasets/raw/` and manifests in `datasets/manifests/`.
 - **Usage.** [examples/](../examples/) contains minimal runnable examples using the public package and small non-sensitive inputs. Document commands and expected outputs here. Use `scripts/` with PEP 723 and `run_from_config` for experiment entry points. Pass a YAML stem from the root `configs/` directory.
 - **Publication.** Put papers and reports in `publications/`. Keep editable LaTeX with captions beside rendered figures and tables. Embed the rendered assets in Markdown.
