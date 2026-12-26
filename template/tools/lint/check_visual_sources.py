@@ -22,7 +22,6 @@ TABLE_RULE = re.compile(r"\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*")
 TEX_TABLE = re.compile(r"\\begin\s*\{(?:tabular[x*]?|longtable)\}")
 TEX_FIGURE = re.compile(r"\\(?:begin\s*\{(?:picture|tikzpicture|axis|pspicture|circuitikz)\}|tikz\b|addplot\b)")
 
-TABLE_BLOCK = re.compile(r"\\begin\s*\{(tabular[x*]?|longtable)\}.*?\\end\s*\{\1\}", re.S)
 RULES = (r"\toprule", r"\midrule", r"\bottomrule")
 
 FENCE_OPEN = re.compile(r"^ {0,3}([\x60]{3,}|~{3,})(.*)$")
@@ -90,18 +89,58 @@ def _lineno_at(text, offset):
     return text.count("\n", 0, offset) + 1
 
 
+def _table_data(clean):
+    """Keep nested data grids and distinguish layout in the document preamble."""
+    body = re.search(r"\\begin\s*\{document\}", clean)
+    author_groups = []
+    if body:
+        for author in re.finditer(r"\\author\s*(?=\{)", clean[:body.start()]):
+            _, end = _read_braced(clean, author.end())
+            if end <= body.start():
+                author_groups.append((author.start(), end))
+    for match in TEX_TABLE.finditer(clean):
+        if any(start < match.start() < end for start, end in author_groups):
+            continue
+        name = ENV_TOKEN.match(clean, match.start())[2]
+        end = _find_matching_end(clean, name, match.end())
+        if end is None:
+            continue
+        raw = clean[match.start():end]
+        if not _is_table_layout(raw):
+            yield match.start(), raw
+
+
+def _is_table_layout(raw):
+    """Identify a caption row above two or more independent data grids."""
+    grids = list(TEX_TABLE.finditer(raw))
+    if len(grids) < 3:
+        return False
+    header = raw[:grids[1].start()]
+    panels = list(re.finditer(r"\\begin\s*\{minipage\}", header))
+    if len(panels) != len(grids) - 1 or len(_find_captions(header)) != len(panels):
+        return False
+    previous_end = 0
+    for panel in panels:
+        end = _find_matching_end(header, "minipage", panel.end())
+        if end is None or panel.start() < previous_end:
+            return False
+        captions = _find_captions(header[panel.end():end])
+        if len(captions) != 1 or not captions[0].nonempty:
+            return False
+        previous_end = end
+    return True
+
+
 def tex_tables(text):
-    """Return a Counter of tabular/longtable blocks with comments stripped."""
-    clean = _strip_comments(text)
-    return Counter(match[0] for match in TABLE_BLOCK.finditer(clean))
+    """Return a Counter of tabular/longtable data blocks with comments stripped."""
+    return Counter(block for _, block in _table_data(_strip_comments(text)))
 
 
 def _first_missing_booktabs_lineno(text):
     clean = _strip_comments(text)
-    for match in TABLE_BLOCK.finditer(clean):
-        block = match[0]
+    for pos, block in _table_data(clean):
         if not all(rule in block for rule in RULES):
-            return _lineno_at(clean, match.start())
+            return _lineno_at(clean, pos)
     return 1
 
 
@@ -317,6 +356,9 @@ def _find_visuals(text, kinds=("figure", "table")):
             kind = VISUAL_ENV_KINDS[env]
             end_pos = _find_matching_end(text, env, match.end())
             if end_pos is None:
+                pos = match.end()
+                continue
+            if kind == "table" and _is_table_layout(text[match.start():end_pos]):
                 pos = match.end()
                 continue
             if kind in kinds:
