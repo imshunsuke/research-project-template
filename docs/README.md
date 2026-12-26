@@ -28,13 +28,13 @@ make check
 
 ## 导出开源版本
 
-在生成的项目里维护 `tools/release-files.txt`，从审核过的提交依次运行 `make release-check`、`make release-test`、`make release-export`。默认白名单与团队协作文件相互独立。详见[项目手册的开源导出步骤](../template/docs/README.md#开源导出)。
+生成的项目用于内部研发。公开版通过 `tools/release-files.txt` 逐文件导出。内部维护 `publications/figures/`，公开 README 需要的图片可映射到公开根目录的 `figures/`，无需在内部另存一份。按[项目手册的开源导出步骤](../template/docs/README.md#开源导出)检查链接、安装测试并导出。
 
 ## 更新项目
 
 在生成的项目里确认 `git status --short` 没有输出，保留 `.copier-answers.yml`，运行 `uvx copier update --defaults`。检查三方合并的差异和冲突，检查依赖变更，缺少锁文件或依赖有变动时运行 `uv lock` 并提交 `uv.lock`，再执行 `bash scripts/setup.sh`。
 
-旧项目如果仍有根目录 `figures/`，请在更新后将图表和对应的 LaTeX 源文件一起移到 `publications/figures/`，更新引用并移除空的旧目录，再运行 `make check`。
+旧项目如有根目录 `figures/`，请将图表和对应的 LaTeX 源文件一起移到 `publications/figures/`，更新内部引用并移除空目录。原来公开的 `figures/plot.png` 可改用 `publications/figures/plot.png -> figures/plot.png` 保持公开链接不变。运行 `make check`，提交后再运行 `make release-check`。
 
 ## 维护模板
 
@@ -58,11 +58,11 @@ New projects include `benchmarks/` and `examples/`. The optional `models/` direc
 
 New projects track `uv.lock`. Before sharing, confirm the Git origin recorded in `.copier-answers.yml` and the selected revision are accessible from another machine. Replace any local template path with a shared Git URL. Follow [cloud recovery](../template/docs/README.md#cloud-recovery) on the intended platform and verify real storage access and a known result.
 
-For a public snapshot, review `tools/release-files.txt` in the generated project and follow the [public export guide](../template/docs/README.md#public-export). Run `make release-check`, `make release-test` and `make release-export` from the generated project.
+The generated project is the internal workspace. Use `tools/release-files.txt` to publish selected files in a separate snapshot. Keep figures in `publications/figures/` and map reviewed images to the public `figures/` directory. Follow the [public export guide](../template/docs/README.md#public-export) to validate links, test the installation and export.
 
 To update, synchronize the template if it is local. In a clean generated repository keep `.copier-answers.yml`, run `uvx copier update --defaults`, review the merge and run `uv lock` if the lockfile is missing or dependencies changed. Commit the lockfile and run `bash scripts/setup.sh`.
 
-If a project still has a top-level `figures/` after the update, move the figures and their LaTeX sources together to `publications/figures/`. Update references, remove the empty old directory and run `make check`.
+If a project still has a top-level `figures/`, move figures and their LaTeX sources together to `publications/figures/`. Update internal references and remove the empty directory. A mapping such as `publications/figures/plot.png -> figures/plot.png` preserves the public URL. Run `make check`, commit and run `make release-check`.
 
 ## Maintenance
 

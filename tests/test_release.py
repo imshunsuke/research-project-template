@@ -60,3 +60,38 @@ class GeneratedReleaseTests(unittest.TestCase):
         exported = self.output / "configs"
         self.assertEqual(list(exported.iterdir()), [exported / "example.yaml"])
         self.assertEqual((exported / "example.yaml").read_bytes(), b"seed: 42\n")
+
+    def test_bilingual_readmes_use_one_reviewed_figure_from_commit_to_export(self):
+        figures = self.project / "publications/figures"
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg"><circle cx="5" cy="5" r="4"/></svg>'
+        tex = r"\begin{figure}\begin{tikzpicture}\draw (0,0) circle (4pt);\end{tikzpicture}\caption{Overview}\end{figure}"
+        for name in ("diagram", "draft"):
+            (figures / f"{name}.svg").write_bytes(svg)
+            (figures / f"{name}.tex").write_text(tex, encoding="utf-8")
+        pages = {
+            "README.md": "![架构](figures/overview.svg)\n[English](README.en.md)\n",
+            "README.en.md": '<img width="80%"\n    src="figures/overview.svg?raw=true" alt="Overview">\n[中文](README.md)\n',
+        }
+        for name, content in pages.items():
+            (self.project / "docs/public" / name).write_text(content, encoding="utf-8")
+        with (self.project / "README.md").open("a", encoding="utf-8") as internal:
+            internal.write("\n![内部](publications/figures/diagram.svg)\n")
+        with (self.project / "tools/release-files.txt").open("a", encoding="utf-8") as manifest:
+            manifest.write("\npublications/figures/diagram.svg -> figures/overview.svg\n")
+        self.run_ok("git", "add", "README.md", "docs/public", "publications/figures", "tools/release-files.txt")
+        self.run_ok(
+            "git", "-c", "user.name=Tests", "-c", "user.email=tests@example.invalid",
+            "commit", "-qm", "Publish the overview in both languages",
+        )
+        self.run_ok("make", "check")
+        self.run_ok("make", "release-check")
+        self.run_ok("make", "release-test")
+        self.run_ok("make", "release-export", f"RELEASE_DIR={self.output}")
+        for name, content in pages.items():
+            self.assertEqual((self.output / name).read_text(encoding="utf-8"), content)
+        self.assertEqual((self.output / "figures/overview.svg").read_bytes(), svg)
+        self.assertEqual([p.name for p in (self.output / "figures").iterdir()], ["overview.svg"])
+        for private in ("publications", "docs", "tools", ".git", "AGENTS.md", "CLAUDE.md"):
+            self.assertFalse((self.output / private).exists(), private)
+        self.assertFalse((self.project / "figures").exists())
+        self.run_ok("git", "diff", "--exit-code", "HEAD")

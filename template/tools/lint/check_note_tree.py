@@ -10,8 +10,10 @@ from urllib.parse import unquote, urlsplit
 
 if __package__:
     from .git_paths import ensure_git_repo
+    from .release_manifest import PublicLayout
 else:
     from git_paths import ensure_git_repo
+    from release_manifest import PublicLayout
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -144,14 +146,14 @@ def local_target(note, destination, boundary_root, repo_root):
     return target
 
 
-def _target_exists(target, repo_root, staged, repo_files):
-    rel = target.relative_to(repo_root.resolve()).as_posix()
-    if not staged:
-        return target.exists()
-    if rel in repo_files:
+def target_exists(target, resolved_root, files=None, *, image=False):
+    """Use the live filesystem for local work and exact Git paths for the index or a release."""
+    if files is None:
+        return target.is_file() if image else target.exists()
+    rel = target.relative_to(resolved_root).as_posix()
+    if rel in files:
         return True
-    prefix = rel.rstrip("/") + "/"
-    return any(item.startswith(prefix) for item in repo_files)
+    return not image and (rel == "." or any(item.startswith(rel + "/") for item in files))
 
 
 def _strip_inline_code(line):
@@ -219,7 +221,8 @@ def check(staged=False, root=None):
     repo_root = ROOT if root is None else root
     resolved_root = repo_root.resolve()
     repo_files = repo_file_set(staged=staged, root=repo_root)
-    names = sorted(name for name in repo_files if name.lower().endswith(".md"))
+    public = PublicLayout(repo_files, lambda name: read_note(name, staged, root=repo_root))
+    names = sorted(name for name in repo_files if name.lower().endswith(".md") and name not in public.pages)
     notes = {}
     all_md_stems = {}
     ids = {}
@@ -282,7 +285,7 @@ def check(staged=False, root=None):
                     target = local_target(path, dest, boundary, resolved_root)
                     if target is None:
                         continue
-                    if not _target_exists(target, repo_root, staged, repo_files):
+                    if not target_exists(target, resolved_root, repo_files if staged else None):
                         rel_target = target.relative_to(resolved_root).as_posix()
                         raise ValueError(
                             f"broken local link {dest!r} (resolved to {rel_target}); "
