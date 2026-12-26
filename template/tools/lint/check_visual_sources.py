@@ -28,6 +28,7 @@ TEX_FIGURE = re.compile(r"\\(?:begin\s*\{(?:picture|tikzpicture|axis|pspicture|c
 RULES = (r"\toprule", r"\midrule", r"\bottomrule")
 
 FENCE_OPEN = re.compile(r"^ {0,3}([\x60]{3,}|~{3,})(.*)$")
+INDENTED_CODE = re.compile(r"^(?: {4}| {0,3}\t)")
 REF_DEF = re.compile(r"^ {0,3}\[((?:\\.|[^\]\n])+)\]:[ \t]*(.*)$")
 IMG_OPEN = re.compile(r"<img\b", re.I)
 IMG_TAG = re.compile(r"""<img\b(?:[^>"']|"[^"]*"|'[^']*')*>""", re.I)
@@ -888,24 +889,25 @@ def _scan_links_and_images(text):
 
 
 class _HtmlLinks(HTMLParser):
-    def __init__(self, items):
+    def __init__(self, lines):
         super().__init__()
-        self.items = items
+        self.lines = lines
+        self.items = []
         self.containers = []
-        self.next_line = 0
-
-    def read_block(self, start, end, text):
-        self.feed("\n" * (start - self.next_line) + text + "\n")
-        self.next_line = end
+        self.feed("\n".join(lines))
+        self.close()
 
     def handle_starttag(self, tag, attrs):
+        line = self.getpos()[0]
+        if not self.containers and INDENTED_CODE.match(self.lines[line - 1]):
+            return
         if tag in {"div", "p", "picture", "a", "details", "figure"}:
             self.containers.append(tag)
         if tag in {"img", "a"}:
             attribute = "src" if tag == "img" else "href"
             target = (dict(attrs).get(attribute) or "").strip()
             if target:
-                self.items.append((self.getpos()[0], "image" if tag == "img" else "link", target))
+                self.items.append((line, "image" if tag == "img" else "link", target))
 
     def handle_endtag(self, tag):
         if tag in self.containers:
@@ -917,7 +919,7 @@ def markdown_visuals(text, *, links_only=False):
     lines = text.splitlines()
     definitions = {}
     items = []
-    html = _HtmlLinks(items)
+    html_lines = [""] * len(lines)
     i = 0
     while i < len(lines):
         start = i
@@ -933,7 +935,8 @@ def markdown_visuals(text, *, links_only=False):
             if info.strip().lower() in DIAGRAMS:
                 items.append((start + 1, "diagram", "\n".join(lines[start:i])))
             continue
-        if not html.containers and re.match(r"^(?: {4}| {0,3}\t)", line):
+        if INDENTED_CODE.match(line):
+            html_lines[start] = _strip_inline_code(line)
             continue
         if not links_only and "|" in line and i < len(lines) and TABLE_RULE.fullmatch(lines[i]) and "|" in lines[i]:
             i += 1
@@ -968,11 +971,11 @@ def markdown_visuals(text, *, links_only=False):
             i += 1
         if re.search(r"<(?:table|svg|canvas)\b", cleaned, re.I):
             items.append((start + 1, "inline graphic or table", cleaned))
-        html.read_block(start, i, cleaned)
+        html_lines[start:i] = cleaned.split("\n")
         stripped_tags = A_TAG.sub("", IMG_TAG.sub("X", cleaned))
         for kind, target in _scan_links_and_images(stripped_tags):
             items.append((start + 1, kind, target))
-    html.close()
+    items.extend(_HtmlLinks(html_lines).items)
     referenced = set()
     for line_no, kind, value in items:
         if kind in {"ref_image", "ref_link"}:

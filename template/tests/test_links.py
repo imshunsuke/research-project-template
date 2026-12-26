@@ -71,7 +71,7 @@ class LinkCheckTests(unittest.TestCase):
                 '<!--\n<img src="draft.svg">\n-->\n'
                 '<picture>\n    <IMG alt="the src=sample.svg attribute"\n'
                 '         SRC="a&amp;b.svg?raw=1#plot">\n</picture>\n'
-                '<a href="README.md">Home</a>\n',
+                '<a href="README.md">Home</a>\n\n    <img src="indented-example.svg">\n',
                 encoding="utf-8",
             )
             (root / "a&b.svg").touch()
