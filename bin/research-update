@@ -42,11 +42,23 @@ def revision(ref):
     return text(TEMPLATE, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
 
 
+def dirty_tree(root):
+    return bool(git(root, "status", "--porcelain", "--untracked-files=normal"))
+
+
+def review_branch(root):
+    branch = text(root, "branch", "--show-current")
+    defaults = text(root, "for-each-ref", "--format=%(symref:lstrip=3)", "refs/remotes/*/HEAD")
+    if branch and (branch in {"main", "master"} or branch in defaults.splitlines()):
+        raise ValueError("switch to a dedicated review branch or use a detached worktree")
+    return branch
+
+
 def project(root, target):
     if Path(text(root, "rev-parse", "--show-toplevel")).resolve() != root or root == TEMPLATE:
         raise ValueError("choose the root of a separate Git project")
     head = text(root, "rev-parse", "HEAD")
-    dirty = bool(git(root, "status", "--porcelain"))
+    dirty = dirty_tree(root)
     state = "unmanaged"
     answers = None
     path = root / ANSWERS
@@ -145,8 +157,7 @@ def upgrade(args, target):
         raise ValueError("refusing a downgrade or unrelated history")
     if dirty:
         raise ValueError("choose a clean, committed checkout")
-    if args.apply and text(root, "branch", "--show-current") in {"main", "master"}:
-        raise ValueError("switch to a dedicated review branch or use a detached worktree")
+    branch = review_branch(root) if args.apply else None
     for name in ("tools", "tests"):
         if (root / name).is_symlink():
             raise ValueError(f"refusing linked directory: {name}")
@@ -155,7 +166,9 @@ def upgrade(args, target):
         git(root, "clone", "--shared", "--no-checkout", "--quiet", "--", str(root), str(work))
         git(work, "checkout", "--quiet", "--detach", head)
         patch = prepare(work, target, answers)
-    if text(root, "rev-parse", "HEAD") != head or git(root, "status", "--porcelain"):
+    if args.apply and review_branch(root) != branch:
+        raise ValueError("review branch changed during preview")
+    if text(root, "rev-parse", "HEAD") != head or dirty_tree(root):
         raise ValueError("project changed during preview")
     git(root, "apply", "--check", "-", data=patch)
     if not args.apply:

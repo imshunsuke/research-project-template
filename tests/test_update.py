@@ -142,6 +142,34 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(git(self.project, "status", "--porcelain"), "")
         self.assertFalse((self.project / "tests").exists())
 
+    def test_init_turns_a_named_ref_into_a_portable_commit_id(self):
+        git(self.source, "tag", "v1.0.0")
+        (self.source / "release.txt").write_text("next revision")
+        target = commit(self.source)
+        git(self.source, "branch", "reviewed", target)
+        (self.source / "release.txt").write_text("unrelated")
+        commit(self.source)
+        dest = self.project.parent / "full"
+        result = subprocess.run(
+            [self.source / "bin/research-init", dest, "--no-git-init", "--vcs-ref", "reviewed"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"_commit: {target}", (dest / ".copier-answers.yml").read_text().splitlines())
+
+    def test_refuse_remote_default_branch_without_fetching(self):
+        git(self.project, "branch", "-m", "team/trunk")
+        git(self.project, "update-ref", "refs/remotes/upstream/team/trunk", "HEAD")
+        git(self.project, "symbolic-ref", "refs/remotes/upstream/HEAD", "refs/remotes/upstream/team/trunk")
+        self.update("attach", "--apply", error="review branch")
+        self.assertEqual(git(self.project, "status", "--porcelain"), "")
+
+    def test_respect_untracked_files_when_git_status_hides_them(self):
+        git(self.project, "config", "status.showUntrackedFiles", "no")
+        (self.project / "local-only.txt").write_text("work in progress")
+        self.update("attach", "--apply", error="clean")
+        self.assertFalse((self.project / ".copier-answers.yml").exists())
+
     def test_refuse_linked_destination(self):
         outside = self.source.parent / "outside"
         outside.mkdir()

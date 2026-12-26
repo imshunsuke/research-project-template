@@ -32,7 +32,7 @@ make check
 
 ## 更新项目
 
-在模板仓库检出要推广的已审核提交。命令只读本地版本，不自动拉取、提交或推送。先看每个项目的模板版本、项目提交和工作区状态。项目已有改动时，请从该项目的目标分支另建干净工作树。
+在模板仓库检出要推广的已审核提交。先合并模板，再让各项目引用可以从主分支取回的完整提交号。若通过压缩或变基合并，先按合并后的提交号重新预览。命令只读本地版本，不自动拉取、提交或推送。先看每个项目的模板版本、项目提交和工作区状态。项目已有改动时，请从该项目的目标分支另建干净工作树。
 
 ```sh
 bin/research-update status ../my-project ../existing-project
@@ -70,7 +70,11 @@ New projects track `uv.lock`. Before sharing, confirm the Git origin recorded in
 
 The generated project is the internal workspace. Use `tools/release-files.txt` to publish selected files in a separate snapshot. Keep figures in `publications/figures/` and map reviewed images to the public `figures/` directory. Follow the [public export guide](../template/docs/README.md#public-export) to validate links, test the installation and export.
 
-From a reviewed template checkout, compare exact revisions with `bin/research-update status ../my-project ../existing-project`. Preview `bin/research-update update ../my-project` and add `--apply` on a clean review branch to apply a conflict-free patch. Keep `.copier-answers.yml`. Check dependency changes, update `uv.lock` if needed, run setup, verify a new clone and open a PR for each project. The tool never commits or pushes.
+### Update a project
+
+To update, synchronize the template if it is local. In a clean generated repository keep `.copier-answers.yml`, run `uvx copier update --defaults`, review the merge and run `uv lock` if the lockfile is missing or dependencies changed. Commit the lockfile and run `bash scripts/setup.sh`.
+
+For a reproducible rollout, pin a commit reachable from the merged template branch. After a squash or rebase, preview the merged revision again. From a reviewed template checkout, compare exact revisions with `bin/research-update status ../my-project ../existing-project`. Preview `bin/research-update update ../my-project` and add `--apply` on a clean review branch to apply a conflict-free patch. Keep `.copier-answers.yml`. Check dependency changes, update `uv.lock` if needed, run setup, verify a new clone and open a PR for each project. The tool never commits or pushes.
 
 Projects with their own layout can use `bin/research-update attach ../existing-project` first. Review the preview and repeat with `--apply`. This scope adds only Copier answers, the [snapshot tool](../template/tools/research_snapshot.py) and its test. Subsequent updates keep that scope. Use Python with PyYAML to run `python3 -m unittest discover -s tests -p test_research_snapshot.py`.
 

@@ -171,16 +171,18 @@ def portable_source(template_root, dest):
 
 
 def copier_copy(template_root, dest, data, force, interactive, vcs_ref):
-    if vcs_ref is None:
-        vcs_ref = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=template_root, text=True,
-        ).strip()
+    revision = subprocess.run(
+        ["git", "rev-parse", "--verify", "--end-of-options", f"{vcs_ref or 'HEAD'}^{{commit}}"],
+        cwd=template_root, capture_output=True, text=True,
+    )
+    if revision.returncode:
+        sys.exit("Error: fetch the requested template revision and use a valid local Git commit or ref.")
     cmd = ["uvx", "copier@9.19.2", "copy"]
     if force:
         cmd.append("--overwrite")
     if not interactive:
         cmd.append("--defaults")
-    cmd.extend(["--vcs-ref", vcs_ref])
+    cmd.extend(["--vcs-ref", revision.stdout.strip(), "--data", "template_scope=project"])
     for key, value in data.items():
         cmd.extend(["--data", f"{key}={value}"])
     cmd.extend([str(template_root), str(dest)])
