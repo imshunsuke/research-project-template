@@ -74,6 +74,7 @@ class UpdateTests(unittest.TestCase):
         result = subprocess.run([self.source / "bin/research-init", self.project], check=False, text=True, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("only uses artifact tracking", result.stderr)
+        git(self.source, "checkout", "--quiet", "--detach", "HEAD")
         output = self.source / "template/tools/research_snapshot.py"
         output.write_text(output.read_text() + "\nREVISION = 2\n")
         (self.source / "template/not-for-existing.txt").write_text("full projects only\n")
@@ -85,6 +86,8 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(git(self.project, "rev-parse", "HEAD"), before)
         self.assertEqual((self.project / "tools/research_snapshot.py").read_bytes(), output.read_bytes())
         self.assertIn(latest, answers.read_text())
+        self.assertFalse(answers.read_bytes().endswith(b"\n\n"))
+        git(self.project, "diff", "--check")
         commit(self.project)
         self.assertEqual(set(git(self.project, "diff", "--name-only", before).splitlines()),
                          {".copier-answers.yml", "tools/research_snapshot.py"})

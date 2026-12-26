@@ -79,15 +79,23 @@ def project(root, target):
     return head, dirty, answers, state
 
 
-def copier(directory, *args, source=None):
-    env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"}
+def copier(directory, target, *args, source=None):
+    env = {
+        **os.environ,
+        "GIT_LFS_SKIP_SMUDGE": "1",
+        "COPIER_CACHE_DIR": str(directory.parent / "copier-cache"),
+    }
     if source:
+        mirror = directory.parent / "template.git"
+        git(TEMPLATE, "clone", "--bare", "--shared", "--quiet", "--", str(TEMPLATE), str(mirror))
+        git(mirror, "update-ref", "refs/heads/copier-preview", target)
+        git(mirror, "symbolic-ref", "HEAD", "refs/heads/copier-preview")
         index = int(env.get("GIT_CONFIG_COUNT", 0))
         env["GIT_CONFIG_COUNT"] = str(index + 1)
-        env[f"GIT_CONFIG_KEY_{index}"] = f"url.{TEMPLATE.as_uri()}.insteadOf"
+        env[f"GIT_CONFIG_KEY_{index}"] = f"url.{mirror.as_uri()}.insteadOf"
         env[f"GIT_CONFIG_VALUE_{index}"] = source
     subprocess.run(
-        ["uvx", "copier@9.19.2", *args, "--quiet", "--defaults", "--skip-tasks"],
+        ["uvx", "copier@9.19.2", *args, "--vcs-ref", target, "--quiet", "--defaults", "--skip-tasks"],
         cwd=directory, env=env, check=True,
     )
 
@@ -98,14 +106,14 @@ def prepare(work, target, answers):
         host, path = repository(source)
         if any((work / name).exists() or (work / name).is_symlink() for name in ARTIFACTS):
             raise ValueError("artifact tracking would replace an existing file")
-        copier(work, "copy", "--vcs-ref", target, "--data", "template_scope=artifacts", str(TEMPLATE), ".")
+        copier(work, target, "copy", "--data", "template_scope=artifacts", str(TEMPLATE), ".")
         metadata = yaml.safe_load((work / ANSWERS).read_bytes())
         metadata["_src_path"] = f"https://{host}/{path}.git"
         (work / ANSWERS).write_text(yaml.safe_dump(metadata), encoding="utf-8")
         scope = "artifacts"
     else:
         scope = answers.get("template_scope", "project")
-        copier(work, "update", "--vcs-ref", target, source=answers["_src_path"])
+        copier(work, target, "update", source=answers["_src_path"])
     unresolved = text(work, "diff", "--name-only", "--diff-filter=U")
     if unresolved:
         raise ValueError(f"Copier conflicts in the preview, original untouched:\n{unresolved}")
@@ -119,6 +127,7 @@ def prepare(work, target, answers):
             raise ValueError("artifact-only upgrade would change an unexpected path")
         if not answers and names != ARTIFACTS:
             raise ValueError("required artifact tracking file is ignored")
+    git(work, "diff", "--cached", "--check")
     print(text(work, "diff", "--cached", "--stat"))
     return git(work, "diff", "--cached", "--binary", "--full-index", "--no-ext-diff", "--no-textconv")
 
