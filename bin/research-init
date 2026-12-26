@@ -171,13 +171,16 @@ def portable_source(template_root, dest):
 
 
 def copier_copy(template_root, dest, data, force, interactive, vcs_ref):
-    cmd = ["uvx", "copier", "copy"]
+    if vcs_ref is None:
+        vcs_ref = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=template_root, text=True,
+        ).strip()
+    cmd = ["uvx", "copier@9.19.2", "copy"]
     if force:
         cmd.append("--overwrite")
     if not interactive:
         cmd.append("--defaults")
-    if vcs_ref:
-        cmd.extend(["--vcs-ref", vcs_ref])
+    cmd.extend(["--vcs-ref", vcs_ref])
     for key, value in data.items():
         cmd.extend(["--data", f"{key}={value}"])
     cmd.extend([str(template_root), str(dest)])
@@ -250,6 +253,11 @@ def main(argv=None):
         sys.exit(f"Error: destination {dest} exists and is not a directory.")
 
     existing = [path for path in dest.iterdir() if path.name != ".git"]
+    answers = dest / ".copier-answers.yml"
+    if answers.is_file() and re.search(
+        r"(?m)^template_scope: [\x22\x27]?artifacts[\x22\x27]?\s*$", answers.read_text(encoding="utf-8")
+    ):
+        sys.exit("This project only uses artifact tracking. Use bin/research-update update instead.")
     rerun = bool(existing) and looks_initialized(dest) and not args.force
     if existing and not looks_initialized(dest) and not args.force:
         sys.exit(

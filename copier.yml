@@ -1,8 +1,36 @@
-_min_copier_version: "9.0.0"
+_min_copier_version: "9.19.2"
 _subdirectory: template
 _answers_file: .copier-answers.yml
 
+_exclude:
+  - copier.yaml
+  - copier.yml
+  - "~*"
+  - "*.py[co]"
+  - __pycache__
+  - .git
+  - .DS_Store
+  - .svn
+  - |
+    {% if template_scope == 'artifacts' %}
+    *
+    !/.copier-answers.yml
+    !/tools/
+    /tools/**
+    !/tools/research_snapshot.py
+    !/tests/
+    /tests/**
+    !/tests/test_research_snapshot.py
+    {% endif %}
+
+template_scope:
+  type: str
+  choices: [project, artifacts]
+  default: project
+  help: Full research project or only the Git artifact snapshot tool and its tests.
+
 project_name:
+  when: "{{ template_scope == 'project' }}"
   type: str
   help: Human-readable name of the research project.
   validator: >-
@@ -13,6 +41,7 @@ project_name:
     {% endif %}
 
 project_slug:
+  when: "{{ template_scope == 'project' }}"
   type: str
   help: Short kebab-case identifier used for repository and package distribution names.
   default: "{{ project_name | lower | regex_replace('[^a-z0-9]+', '-') | regex_replace('^-+|-+$', '') or 'research-project' }}"
@@ -22,6 +51,7 @@ project_slug:
     {% endif %}
 
 package_name:
+  when: "{{ template_scope == 'project' }}"
   type: str
   help: Python import package name under src/.
   default: "{{ project_slug | replace('-', '_') }}"
@@ -31,16 +61,19 @@ package_name:
     {% endif %}
 
 description:
+  when: "{{ template_scope == 'project' }}"
   type: str
   help: One-line summary of the research project.
   default: A reproducible research project.
 
 author_name:
+  when: "{{ template_scope == 'project' }}"
   type: str
   help: Author or team name.
   default: Research Team
 
 python_min_version:
+  when: "{{ template_scope == 'project' }}"
   type: str
   help: Minimum Python version (for example, 3.12).
   default: "3.12"

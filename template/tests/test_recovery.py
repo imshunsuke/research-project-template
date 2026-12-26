@@ -147,9 +147,20 @@ class RecoveryTest(unittest.TestCase):
         for name in (CONFIG, "uv.lock"):
             original = (self.work / name).read_bytes()
             self.write(name, b"changed")
+            self.cli("verify", "trial", error="differs from run")
             self.cli("resume", error="differs from run")
             self.assertFalse((self.work / DATA).exists())
             self.write(name, original)
+
+    def test_verify_and_restore_reject_linked_lock_even_if_bytes_match(self):
+        self.replace_machine()
+        lock = self.work / "uv.lock"
+        external = self.base / "elsewhere.lock"
+        lock.rename(external)
+        lock.symlink_to(external)
+        for mode in ("verify", "restore"):
+            self.cli(mode, "trial", error="differs from run")
+        self.assertFalse((self.work / DATA).exists())
 
     def test_invalid_handoff_stops_before_recovery(self):
         self.cli("resume", error="set run")
