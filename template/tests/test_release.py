@@ -3,7 +3,9 @@ import subprocess
 import tempfile
 import unittest
 
-from tools.lint.release import MANIFEST, build_snapshot, parse_manifest
+from tools.lint import check_links, check_visual_sources
+from tools.lint.release import build_snapshot
+from tools.lint.release_manifest import MANIFEST, parse_manifest
 
 
 class ReleasePolicyTests(unittest.TestCase):
@@ -79,4 +81,71 @@ class ReleaseSnapshotTests(unittest.TestCase):
         (self.root / "guide.md").write_text("[internal](private.md)\n", encoding="utf-8")
         self.commit("guide.md -> README.md")
         with self.assertRaisesRegex(ValueError, "README.md:1: broken Markdown link"):
+            build_snapshot(self.root, self.snapshot)
+
+    def test_public_links_follow_the_manifest_in_the_same_git_view(self):
+        page = self.root / "docs/public/README.md"
+        page.parent.mkdir(parents=True)
+        page.write_text("![Plot](../figures/plot%201.svg?raw=1#plot)\n", encoding="utf-8")
+        asset = self.root / "publications/figures/result.svg"
+        asset.parent.mkdir(parents=True)
+        asset.touch()
+        rule = "docs/public/README.md -> guide/start.md\n"
+        self.commit(rule + "publications/figures/result.svg -> figures/plot 1.svg\n")
+        self.manifest.write_text(rule, encoding="utf-8")
+        self.assertEqual(check_links.check(root=self.root, staged=True), ([], 1))
+        errors, _ = check_links.check(root=self.root)
+        self.assertIn("unpublished 'figures/plot 1.svg'", errors[0])
+        self.git("add", MANIFEST)
+        self.git("restore", "--source=HEAD", "--worktree", MANIFEST)
+        self.assertEqual(check_links.check(root=self.root, staged=True)[0], errors)
+        self.assertEqual(check_links.check(root=self.root), ([], 1))
+        asset.unlink()
+        self.assertIn("missing source", check_links.check(root=self.root)[0][0])
+
+    def test_public_page_cannot_use_private_fallbacks_or_escape_the_snapshot(self):
+        page = self.root / "docs/public/README.md"
+        page.parent.mkdir(parents=True)
+        (page.parent / "draft.svg").touch()
+        self.manifest.write_text("docs/public/README.md -> README.md\n", encoding="utf-8")
+        for dest in ("draft.svg", "../../publications/figures/private.svg", "%2e%2e/outside.svg", "/logo.svg"):
+            with self.subTest(dest=dest):
+                page.write_text(f'<img src="{dest}">', encoding="utf-8")
+                errors, _ = check_links.check(root=self.root)
+                self.assertEqual(len(errors), 1)
+                self.assertIn("docs/public/README.md:1:", errors[0])
+
+    def test_remapping_an_existing_image_requires_its_internal_tex_source(self):
+        page = self.root / "docs/public/README.md"
+        page.parent.mkdir(parents=True)
+        page.write_text("![Overview](figures/overview.svg)", encoding="utf-8")
+        figures = self.root / "publications/figures"
+        figures.mkdir(parents=True)
+        for name in ("old.svg", "new.svg"):
+            (figures / name).touch()
+        rules = "docs/public/README.md -> README.md\npublications/figures/old.svg -> figures/overview.svg"
+        self.commit(rules)
+        self.manifest.write_text(rules.replace("old.svg", "new.svg"), encoding="utf-8")
+        self.git("add", MANIFEST)
+        errors = check_visual_sources.check("HEAD", ":", root=self.root)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("missing editable LaTeX source publications/figures/new.tex", errors[0])
+
+    def test_export_rechecks_multiline_html_without_releasing_private_files(self):
+        (self.root / "guide.md").write_text(
+            '<img alt="Overview"\n    src="figures/private.svg?raw=true" />\n',
+            encoding="utf-8",
+        )
+        (self.root / "figures").mkdir()
+        (self.root / "figures/private.svg").touch()
+        self.commit("guide.md -> README.md")
+        with self.assertRaisesRegex(ValueError, "README.md:1: broken image link"):
+            build_snapshot(self.root, self.snapshot)
+        self.assertFalse((self.snapshot / "figures").exists())
+
+    def test_export_requires_exact_case_even_on_case_insensitive_filesystems(self):
+        (self.root / "guide.md").write_text("![Overview](figures/Overview.svg)", encoding="utf-8")
+        (self.root / "diagram.svg").touch()
+        self.commit("guide.md -> README.md\ndiagram.svg -> figures/overview.svg")
+        with self.assertRaisesRegex(ValueError, "broken image link 'figures/Overview.svg'"):
             build_snapshot(self.root, self.snapshot)

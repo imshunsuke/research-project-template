@@ -1,4 +1,5 @@
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,10 +46,8 @@ class LinkCheckTests(unittest.TestCase):
     def test_non_git_directory_reports_required_message(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "tools/lint").mkdir(parents=True)
             source = Path(__file__).resolve().parents[1] / "tools/lint"
-            for name in ("git_paths.py", "check_note_tree.py", "check_links.py"):
-                (root / "tools/lint" / name).write_text((source / name).read_text(encoding="utf-8"), encoding="utf-8")
+            shutil.copytree(source, root / "tools/lint", ignore=shutil.ignore_patterns("__pycache__"))
             (root / "README.md").write_text("# Demo\n", encoding="utf-8")
             result = subprocess.run(
                 [sys.executable, "tools/lint/check_links.py"],
@@ -62,6 +61,45 @@ class LinkCheckTests(unittest.TestCase):
             self.assertIn("当前目录不是 Git 仓库", combined)
             self.assertIn("需要先运行 git init，或者从模板初始化项目", combined)
             self.assertIn("当前检查因此没有继续执行", combined)
+
+    def test_html_links_ignore_examples_and_comments_and_parse_attributes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "README.md").write_text(
+                '`<img src="inline.svg">`\n'
+                '~~~html\n<img src="example.svg">\n~~~\n'
+                '<!--\n<img src="draft.svg">\n-->\n'
+                '<picture>\n    <IMG alt="the src=sample.svg attribute"\n'
+                '         SRC="a&amp;b.svg?raw=1#plot">\n</picture>\n'
+                '<a href="README.md">Home</a>\n',
+                encoding="utf-8",
+            )
+            (root / "a&b.svg").touch()
+            self.assertEqual(check_links.check_files(root, {"README.md", "a&b.svg"}), ([], 2))
+            (root / "a&b.svg").unlink()
+            errors, _ = check_links.check_files(root, {"README.md"})
+            self.assertEqual(len(errors), 1)
+            self.assertIn("README.md:9: broken image link 'a&b.svg?raw=1#plot'", errors[0])
+
+    def test_reference_image_requires_a_file_even_if_the_directory_exists(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "README.md").write_text(
+                "[Browse](figures/)\n![Graph][chart]\n\n[chart]: figures/\n", encoding="utf-8",
+            )
+            errors, checked = check_links.check_files(root, {"README.md", "figures/image.svg"}, snapshot=True)
+            self.assertEqual(checked, 2)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("README.md:2: broken image link", errors[0])
+
+    def test_local_only_attachment_is_visible_in_the_worktree_but_not_in_a_snapshot(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "README.md").write_text("[Local data](sample.csv)", encoding="utf-8")
+            (root / "sample.csv").touch()
+            self.assertEqual(check_links.check_files(root, {"README.md"}), ([], 1))
+            errors, _ = check_links.check_files(root, {"README.md"}, snapshot=True)
+            self.assertIn("broken attachment link", errors[0])
 
 
 if __name__ == "__main__":

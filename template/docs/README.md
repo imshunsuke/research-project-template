@@ -82,16 +82,26 @@ git status --porcelain
 
 日常协作继续使用当前仓库。准备公开时，在项目根目录从同一个已审核的 Git 提交生成独立目录。导出不会复制 Git 历史、创建远程仓库或推送。
 
-1. 编辑 [公开版首页](public/) 和 `tools/release-files.txt`。白名单每行写一个确切的仓库相对文件路径。要调整公开位置，用 `源路径 -> 目标路径`。不支持目录或通配符。例如，下面三行分别保留原路径、改名和替换内部首页。
+在 `tools/release-files.txt` 中逐文件审核。每行写仓库相对路径，或用 `源路径 -> 目标路径` 调整公开位置。目录和通配符无效。[公开版首页](public/) 的两行映射已内置。要公开示例中的架构图，只需追加第三行。
 
-   ```text
-   src/my_package/metrics.py
-   configs/demo.yaml -> configs/example.yaml
-   docs/public/README.md -> README.md
-   ```
+```text
+docs/public/README.md -> README.md
+docs/public/README.en.md -> README.en.md
+publications/figures/diagram.svg -> figures/overview.svg
+```
 
-2. 提交审核过的修改，保持已跟踪文件无改动。三条命令都从当前 `HEAD` 读取文件，未跟踪的文件不会导出。检查和测试使用临时目录。测试会用 uv 安装候选包并运行公开的 unittest 测试，只对可信代码执行。
-3. 逐项核对预览、测试结果和最终目录。默认输出到项目同级的 `<项目 slug>-public/`。也可像下面这样指定其他新目录。父目录须已存在，目标不能位于项目内，也不能已存在。
+内部根目录的 README 引用 `publications/figures/diagram.svg`。将同名的 `diagram.tex` 保存在图旁。写入白名单的 `docs/public/` 页面按**导出后的位置**写相对链接。中英文首页可以共用一张图，任选下面一种写法。
+
+```markdown
+![架构](figures/overview.svg)
+<img src="figures/overview.svg" alt="Overview" width="80%">
+```
+
+无需在内部创建根目录 `figures/`。只有列出的文件会导出，公开制图源码时另列 `.tex` 和所需依赖。导出保留 README 原文，在导出目录预览图片。内部仓库的网页预览可能找不到公开路径。
+
+1. 运行 `make check`。工作区检查和提交钩子分别读取工作区与暂存区中的白名单，并从公开引用找到内部图表及源文件。缺少映射时，请先审核图片再补充白名单。文件名大小写须与公开路径一致。
+2. 提交后保持已跟踪文件无改动。从同一个 `HEAD` 依次运行以下命令。前两步在临时目录中复查公开链接、安装候选包并运行公开测试。只对可信代码执行测试。
+3. 核对导出目录中的中英文首页、图表和文件清单。默认输出到项目同级的 `<项目 slug>-public/`，也可指定其他新目录。父目录须已存在，目标须在项目外且尚不存在。
 
 ```sh
 make release-check
@@ -99,7 +109,7 @@ make release-test
 make release-export RELEASE_DIR=../my-project-public
 ```
 
-默认仅导出中英文公开首页、`pyproject.toml`、初始包的两个 Python 文件、`utils/__init__.py` 和 `tests/test_public.py`。新代码、示例、数据清单和公开 CI 需逐文件加入。内部手册、研究笔记、工具和团队工作流默认留在原仓库。`AGENTS.md`、`CLAUDE.md`、Copier 答案、Obsidian 配置等内部文件即使改名映射也会被拒绝。源和目标均不能匹配 Git 忽略规则，源必须是普通文件。导出前会按公开路径检查 Markdown 本地链接。
+默认仅导出中英文公开首页、`pyproject.toml`、初始包的两个 Python 文件、`utils/__init__.py` 和 `tests/test_public.py`。新代码、示例、数据清单和公开 CI 需逐文件加入。内部手册、研究笔记、工具和团队工作流默认留在原仓库。`AGENTS.md`、`CLAUDE.md`、Copier 答案、Obsidian 配置等内部文件即使改名映射也会被拒绝。源和目标均不能匹配 Git 忽略规则，源必须是普通文件。导出前会复查 Markdown 文档里的本地链接和图片，包括 HTML 的 `<a href>` 和 `<img src>`。
 
 **发布前人工审核** 白名单只限定文件范围。请复核作者和描述、凭据、内部地址、许可及数据再分发权限。模板不代选许可证。选定并提交后，将 `LICENSE` 加入白名单。在独立的新仓库发布审核后的目录。更新已有项目时，按上文的 Markdown 审批流程登记两个新增的 `docs/public/` 首页。
 
@@ -139,9 +149,11 @@ Keep scratch data in `tmp/`, logs in `logs/`, and credentials in `.env` or `secr
 
 Edit the [public home pages](public/) and `tools/release-files.txt`. Use one exact repository-relative file per line or map a file with `configs/demo.yaml -> configs/example.yaml`. Directories and wildcards are invalid. The initial seven files are the two public READMEs, `pyproject.toml`, the two initial package modules, `utils/__init__.py` and `tests/test_public.py`. Review and list each additional file individually.
 
-Commit the changes. With a clean tracked tree, use the same reviewed HEAD for all three commands.
+Keep `diagram.svg` and `diagram.tex` together in `publications/figures/`. To publish just the image, add `publications/figures/diagram.svg -> figures/overview.svg`. The internal README uses `publications/figures/diagram.svg`. In mapped pages under `docs/public/`, write links relative to each **published location**. Both public READMEs can use `![Overview](figures/overview.svg)` or `<img src="figures/overview.svg" alt="Overview">`. List the source and its dependencies separately if needed.
 
-1. `make release-check` previews file mappings and checks local Markdown links in a temporary snapshot.
+Run `make check` against the working tree. The commit hook uses the staged manifest and checks the corresponding internal figure sources. Match the case of each published path exactly. Export preserves the README text, so preview images in the exported tree. With a clean tracked tree, use the same reviewed HEAD for all three commands.
+
+1. `make release-check` previews file mappings and checks local Markdown and HTML links and images in a temporary snapshot.
 2. `make release-test` installs that revision in an isolated uv environment and runs the exported unittest suite. Only run it on trusted code.
 3. `make release-export` creates a sibling directory named `<project-slug>-public`. Override it with `RELEASE_DIR=../my-project-public`. The parent must exist and the new directory must be outside this checkout.
 

@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter, namedtuple
 from functools import lru_cache
+from html.parser import HTMLParser
 import os
 from pathlib import Path
 import re
@@ -11,8 +12,10 @@ from urllib.parse import unquote, urlsplit
 
 if __package__:
     from .git_paths import ROOT, git, paths
+    from .release_manifest import MANIFEST, PublicLayout
 else:
     from git_paths import ROOT, git, paths
+    from release_manifest import MANIFEST, PublicLayout
 
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -28,10 +31,8 @@ FENCE_OPEN = re.compile(r"^ {0,3}([\x60]{3,}|~{3,})(.*)$")
 REF_DEF = re.compile(r"^ {0,3}\[((?:\\.|[^\]\n])+)\]:[ \t]*(.*)$")
 IMG_OPEN = re.compile(r"<img\b", re.I)
 IMG_TAG = re.compile(r"""<img\b(?:[^>"']|"[^"]*"|'[^']*')*>""", re.I)
-IMG_SRC = re.compile(r"""(?:^|[\s/])src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+?)(?=/?>|\s|$))""", re.I)
 A_OPEN = re.compile(r"<a\b", re.I)
 A_TAG = re.compile(r"""<a\b(?:[^>"']|"[^"]*"|'[^']*')*>""", re.I)
-HREF_ATTR = re.compile(r"""(?:^|[\s/])href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+?)(?=/?>|\s|$))""", re.I)
 
 
 Visual = namedtuple("Visual", "kind name start end raw")
@@ -853,7 +854,7 @@ def _scan_links_and_images(text):
             if close_wiki != -1:
                 target = text[bracket_pos + 2:close_wiki].split("|", 1)[0].strip()
                 if target:
-                    items.append(("image" if is_image else "link", target))
+                    items.append(("image" if is_image else "wikilink", target))
                 i = close_wiki + 2
                 continue
         close_pos = _find_closing_bracket(text, bracket_pos)
@@ -886,11 +887,37 @@ def _scan_links_and_images(text):
     return items
 
 
-def markdown_visuals(text):
-    """Yield complete visual blocks so editing surrounding prose leaves legacy blocks alone."""
+class _HtmlLinks(HTMLParser):
+    def __init__(self, items):
+        super().__init__()
+        self.items = items
+        self.containers = []
+        self.next_line = 0
+
+    def read_block(self, start, end, text):
+        self.feed("\n" * (start - self.next_line) + text + "\n")
+        self.next_line = end
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"div", "p", "picture", "a", "details", "figure"}:
+            self.containers.append(tag)
+        if tag in {"img", "a"}:
+            attribute = "src" if tag == "img" else "href"
+            target = (dict(attrs).get(attribute) or "").strip()
+            if target:
+                self.items.append((self.getpos()[0], "image" if tag == "img" else "link", target))
+
+    def handle_endtag(self, tag):
+        if tag in self.containers:
+            self.containers.remove(tag)
+
+
+def markdown_visuals(text, *, links_only=False):
+    """Read Markdown and HTML links, preserving whole table blocks only for source checks."""
     lines = text.splitlines()
     definitions = {}
     items = []
+    html = _HtmlLinks(items)
     i = 0
     while i < len(lines):
         start = i
@@ -906,9 +933,9 @@ def markdown_visuals(text):
             if info.strip().lower() in DIAGRAMS:
                 items.append((start + 1, "diagram", "\n".join(lines[start:i])))
             continue
-        if re.match(r"^(?: {4}| {0,3}\t)", line):
+        if not html.containers and re.match(r"^(?: {4}| {0,3}\t)", line):
             continue
-        if "|" in line and i < len(lines) and TABLE_RULE.fullmatch(lines[i]) and "|" in lines[i]:
+        if not links_only and "|" in line and i < len(lines) and TABLE_RULE.fullmatch(lines[i]) and "|" in lines[i]:
             i += 1
             while i < len(lines) and "|" in lines[i] and lines[i].strip():
                 i += 1
@@ -925,7 +952,7 @@ def markdown_visuals(text):
                     used_next = True
             dest = _parse_ref_dest(rest) if rest else None
             if dest:
-                definitions.setdefault(_normalize_label(label), dest)
+                definitions.setdefault(_normalize_label(label), (start + 1, dest))
                 if used_next:
                     i += 1
                 continue
@@ -941,28 +968,24 @@ def markdown_visuals(text):
             i += 1
         if re.search(r"<(?:table|svg|canvas)\b", cleaned, re.I):
             items.append((start + 1, "inline graphic or table", cleaned))
-        for tag in IMG_TAG.finditer(cleaned):
-            src = IMG_SRC.search(tag.group(0))
-            if src:
-                target = next((value for value in src.groups() if value is not None), "").strip()
-                if target:
-                    items.append((start + 1, "image", target))
-        for tag in A_TAG.finditer(cleaned):
-            href = HREF_ATTR.search(tag.group(0))
-            if href:
-                target = next((value for value in href.groups() if value is not None), "").strip()
-                if target:
-                    items.append((start + 1, "link", target))
+        html.read_block(start, i, cleaned)
         stripped_tags = A_TAG.sub("", IMG_TAG.sub("X", cleaned))
         for kind, target in _scan_links_and_images(stripped_tags):
             items.append((start + 1, kind, target))
+    html.close()
+    referenced = set()
     for line_no, kind, value in items:
         if kind in {"ref_image", "ref_link"}:
-            target = definitions.get(_normalize_label(value))
-            if target:
-                yield line_no, "image" if kind == "ref_image" else "link", target
-        else:
-            yield line_no, kind, value
+            label = _normalize_label(value)
+            if label in definitions:
+                referenced.add(label)
+                yield line_no, "image" if kind == "ref_image" else "link", definitions[label][1]
+        elif not links_only or kind in {"link", "image"}:
+            yield line_no, "link" if kind == "wikilink" else kind, value
+    if links_only:
+        for label, (line_no, target) in definitions.items():
+            if label not in referenced:
+                yield line_no, "link", target
 
 
 def _is_literature_pdf(path):
@@ -1060,14 +1083,25 @@ def check(base, revision, root=None, check_all=False):
                 "add a figure/table environment matching the rendered asset"
             )
 
-    def local_render_asset(md_path, value):
+    public = PublicLayout(files, lambda name: read(revision, name))
+    remapped_pages = public.pages.keys() & files if MANIFEST in changed else set()
+    changed.update(remapped_pages)
+
+    def local_render_assets(md_path, value, kind, line):
         url = urlsplit(value)
         if url.scheme or url.netloc or not url.path:
-            return None, bool(url.scheme or url.netloc)
+            return set(), bool(url.scheme or url.netloc)
         asset = Path(os.path.normpath(md_path.parent / unquote(url.path))).as_posix()
         if Path(asset).suffix.lower() not in RENDERS:
-            return None, False
-        return asset, False
+            return set(), False
+        name = md_path.as_posix()
+        if name in public.pages:
+            try:
+                return public.resolve(name, value, image=kind == "image"), False
+            except ValueError as error:
+                errors.add(f"{name}:{line}: {error}")
+                return set(), False
+        return {asset}, False
 
     deleted_renders = {
         name for name in changed
@@ -1119,22 +1153,21 @@ def check(base, revision, root=None, check_all=False):
                     continue
                 if kind not in {"image", "link"}:
                     continue
-                asset, is_external = local_render_asset(path, value)
+                assets, is_external = local_render_assets(path, value, kind, line)
                 if is_external:
                     if kind == "image" and not is_baseline:
                         errors.add(
                             f"{name}:{line}: use a repository-local LaTeX figure and .tex source instead of external image {value!r}"
                         )
                     continue
-                if asset is None:
-                    continue
-                if asset not in files:
-                    errors.add(
-                        f"{name}:{line}: missing rendered figure or table {asset}; "
-                        "compile the figure/table or fix the link path"
-                    )
-                elif kind == "image" and not is_baseline:
-                    source_check(asset, ref_loc=f"{name}:{line}")
+                for asset in assets:
+                    if asset not in files:
+                        errors.add(
+                            f"{name}:{line}: missing rendered figure or table {asset}; "
+                            "compile the figure/table or fix the link path"
+                        )
+                    elif kind == "image" and (not is_baseline or name in remapped_pages):
+                        source_check(asset, ref_loc=f"{name}:{line}")
 
     if deleted_renders:
         for md_name in sorted(files):
@@ -1146,8 +1179,8 @@ def check(base, revision, root=None, check_all=False):
             for line, kind, value in markdown_visuals(read(revision, md_name)):
                 if kind not in {"image", "link"}:
                     continue
-                asset, is_external = local_render_asset(md_path, value)
-                if not is_external and asset in deleted_renders:
+                assets, _ = local_render_assets(md_path, value, kind, line)
+                for asset in assets & deleted_renders:
                     errors.add(
                         f"{md_name}:{line}: missing rendered figure or table {asset}; "
                         "restore the asset or remove the stale reference"
