@@ -74,7 +74,7 @@ class TemplateInitTests(unittest.TestCase):
                 "docs/README.md",
                 "benchmarks",
                 "examples",
-                "figures",
+                "publications/figures",
                 "scripts/check.sh",
                 "tests",
                 ".github/workflows/check.yml",
@@ -102,8 +102,12 @@ class TemplateInitTests(unittest.TestCase):
             for readme in ("README.md", "README.en.md", "AGENTS.md"):
                 self.assertIn("docs/README.md", (dest / readme).read_text(encoding="utf-8"))
             guide = (dest / "docs/README.md").read_text(encoding="utf-8")
-            for directory in ("benchmarks", "examples"):
+            for directory in ("benchmarks", "examples", "publications/figures"):
                 self.assertIn(f"](../{directory}/)", guide)
+            self.assertFalse((dest / "figures").exists())
+            allowed = (dest / "tools/lint/allowed-directories.txt").read_text(encoding="utf-8").splitlines()
+            self.assertIn("publications/figures", allowed)
+            self.assertNotIn("figures", allowed)
             self.assertFalse((dest / "notes").exists())
             self.assertFalse((dest / "literature").exists())
             self.assertTrue((dest / ".git").exists())
@@ -232,7 +236,7 @@ class TemplateLinkAndNoteTests(unittest.TestCase):
             readme.write_text(original, encoding="utf-8")
 
     def test_valid_image_link_passes(self):
-        image = self.project / "figures/ok.png"
+        image = self.project / "publications/figures/ok.png"
         image.write_bytes(
             b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
             b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0\x00\x00\x00\x03\x00\x01"
@@ -241,7 +245,7 @@ class TemplateLinkAndNoteTests(unittest.TestCase):
         readme = self.project / "docs/README.md"
         original = readme.read_text(encoding="utf-8")
         try:
-            readme.write_text(original + "\n![ok](../figures/ok.png)\n", encoding="utf-8")
+            readme.write_text(original + "\n![ok](../publications/figures/ok.png)\n", encoding="utf-8")
             result = run(["python3", "tools/lint/check_links.py"], cwd=self.project)
             self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
         finally:
@@ -253,7 +257,7 @@ class TemplateLinkAndNoteTests(unittest.TestCase):
         readme = self.project / "docs/README.md"
         original = readme.read_text(encoding="utf-8")
         try:
-            readme.write_text(original + "\n![missing](../figures/missing.png)\n", encoding="utf-8")
+            readme.write_text(original + "\n![missing](../publications/figures/missing.png)\n", encoding="utf-8")
             result = run(["python3", "tools/lint/check_links.py"], cwd=self.project)
             combined = result.stdout + result.stderr
             self.assertNotEqual(result.returncode, 0)

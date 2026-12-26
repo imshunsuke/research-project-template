@@ -38,7 +38,7 @@ class GeneratedGitignoreTests(unittest.TestCase):
             "datasets/raw/shard.parquet.sha256", "data/raw/manifest.csv",
             "experiments/results/metrics.json", "experiments/runs/scores.csv", "results/test.parquet",
             "research/explorations/demo/results/predictions.jsonl", "fixtures/example.bin",
-            "figures/curve.tex", "figures/curve.png", "publications/papers/main.pdf",
+            "publications/figures/curve.tex", "publications/figures/curve.png", "publications/papers/main.pdf",
             "publications/papers/tables/result.tex", "publications/papers/figures/overview.pdf",
         }
         with tempfile.TemporaryDirectory() as temp:

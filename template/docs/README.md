@@ -62,7 +62,7 @@ git status --porcelain
 5. **用哪个模型？** 直接调用已有模型时，在 [configs/](../configs/) 的实验配置中记录模型 ID、版本和调用参数。根目录的 `models/` 是可选目录，默认不生成，已在白名单中。需要跨实验复用模型信息或发布模型时，可直接创建 `models/baseline.yaml`，记录版本、权重地址、校验值和加载参数。权重存放在外部，加载代码放在 `src/`。
 6. **结论来自哪次运行？** [experiments/](../experiments/) 按正式假设记录对照、指标、配置、结果与复算命令。例如一项对比实验同时引用上面的基准和模型版本，保留汇总结果，引用前期探索路径。
 7. **别人如何上手？** [examples/](../examples/) 放调用公开接口的最小可运行示例和小型非敏感输入。将运行命令和预期输出写在本手册。正式批量任务从 [scripts/](../scripts/) 启动，通用实现放在 `src/`。
-8. **如何交付？** [论文索引](../publications/papers/) 关联正文与实验，其他报告放在 [reports/](../publications/reports/)。[figures/](../figures/) 中的图表应同时保留同名 LaTeX 源文件、标题和渲染成品。Markdown 引用成品。
+8. **如何交付？** [论文索引](../publications/papers/) 关联正文与实验，其他报告放在 [reports/](../publications/reports/)。[figures/](../publications/figures/) 中的图表应同时保留同名 LaTeX 源文件、标题和渲染成品。Markdown 引用成品。
 
 ## 代码与本地文件
 
@@ -127,7 +127,7 @@ Set up Bash, Git, Make and network access for installation. In [Codex Cloud](htt
 - **Models.** When calling an existing model, record its ID, revision and parameters in the experiment configuration under [configs/](../configs/). The optional top-level `models/` directory is already on the allowlist and is omitted by default. To share metadata across experiments or publish a model, create `models/baseline.yaml` with the revision, weight URL, checksum and loading options. Keep weights in external storage and loading code in `src/`.
 - **Evidence.** In `experiments/`, cite the benchmark, model and configuration versions alongside the hypothesis, controls, results and replay command. Keep source data in `datasets/raw/` and manifests in `datasets/manifests/`.
 - **Usage.** [examples/](../examples/) contains minimal runnable examples using the public package and small non-sensitive inputs. Document commands and expected outputs here. Use `scripts/` with PEP 723 and `run_from_config` for experiment entry points. Pass a YAML stem from the root `configs/` directory.
-- **Publication.** Put papers and reports in `publications/`. Keep editable LaTeX with captions beside rendered figures and tables. Embed the rendered assets in Markdown.
+- **Publication.** Put papers and reports in `publications/` and their figures in [figures/](../publications/figures/). Keep editable LaTeX with captions beside rendered figures and tables. Embed the rendered assets in Markdown.
 
 ## Checks
 
