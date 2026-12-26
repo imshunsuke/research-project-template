@@ -34,6 +34,8 @@ make check
 
 在生成的项目里确认 `git status --short` 没有输出，保留 `.copier-answers.yml`，运行 `uvx copier update --defaults`。检查三方合并的差异和冲突，检查依赖变更，缺少锁文件或依赖有变动时运行 `uv lock` 并提交 `uv.lock`，再执行 `bash scripts/setup.sh`。
 
+旧项目如果仍有根目录 `figures/`，请在更新后将图表和对应的 LaTeX 源文件一起移到 `publications/figures/`，更新引用并移除空的旧目录，再运行 `make check`。
+
 ## 维护模板
 
 [template/](../template/) 是生成内容的来源。[copier.yml](../copier.yml) 定义参数。根目录的 `docs/` 说明如何维护模板，[template/docs/](../template/docs/) 是使用者生成后看到的手册。新增目录时同步更新目录白名单和初始化测试。基准、模型和示例的内部格式由具体项目选择。
@@ -59,6 +61,8 @@ New projects track `uv.lock`. Before sharing, confirm the Git origin recorded in
 For a public snapshot, review `tools/release-files.txt` in the generated project and follow the [public export guide](../template/docs/README.md#public-export). Run `make release-check`, `make release-test` and `make release-export` from the generated project.
 
 To update, synchronize the template if it is local. In a clean generated repository keep `.copier-answers.yml`, run `uvx copier update --defaults`, review the merge and run `uv lock` if the lockfile is missing or dependencies changed. Commit the lockfile and run `bash scripts/setup.sh`.
+
+If a project still has a top-level `figures/` after the update, move the figures and their LaTeX sources together to `publications/figures/`. Update references, remove the empty old directory and run `make check`.
 
 ## Maintenance
 
