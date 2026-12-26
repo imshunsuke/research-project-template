@@ -1,12 +1,12 @@
 # 科研项目模板
 
-[English](README.en.md) · [快速开始](#快速开始) · [模板手册](docs/README.md) · [生成后的项目手册](template/docs/README.md)
+[English](README.en.md) · [快速开始](#快速开始) · [科研示例](#学习率对照实验) · [模板手册](docs/README.md) · [生成后的项目手册](template/docs/README.md)
 
 用 [Copier](https://copier.readthedocs.io/) 创建独立的 Python 科研仓库，让研究者和 AI Agent 能从论文图表追溯到实验配置，换台机器接着做，并在投稿时单独导出可公开的文件。
 
 ## 从研究问题到论文
 
-假设你在比较两种学习率。几周后，合作者想知道论文里的曲线用了哪份数据、怎样复算，以及哪些文件可以随论文公开。
+论文里的一条曲线，几个月后还能复算吗？把数据划分、评测方法和运行命令记在同一个项目里，合作者就能顺着论文笔记找到对应实验。
 
 ```mermaid
 flowchart LR
@@ -18,14 +18,7 @@ flowchart LR
     F -->|换机恢复| C
 ```
 
-| 要回答的问题 | 在生成的项目里怎么做 |
-| --- | --- |
-| 两组实验只改了学习率吗？ | 在 `configs/` 对比两份配置，用同一份 `benchmarks/` 评测方案，在 `experiments/` 记录指标和复算命令。 |
-| 换人或换机器后从哪里继续？ | 把进度写入 `docs/handoff.json`。接手人用 `make status` 查看下一步，用 `make resume` 从外部存储校验并恢复已保存的文件。 |
-| 论文里的曲线来自哪次运行？ | 从论文笔记链接到实验记录，把图和同名 LaTeX 源文件保存在 `publications/figures/`。用 `make check` 检查链接、图表来源和代码。 |
-| 怎样公开代码和图表？ | 在 `tools/release-files.txt` 逐项选定文件，测试后导出独立目录。内部笔记和 Git 历史默认留在原仓库。 |
-
-[查看学习率对照实验的组织示例](docs/README.md#学习率对照实验)
+用 `make check` 检查代码、笔记链接和图表源文件。换机器时，`make resume` 可以从外部存储校验并恢复已保存的文件。准备投稿时，按清单导出公开文件，内部笔记和 Git 历史默认留在原仓库。
 
 ## 快速开始
 
@@ -65,7 +58,17 @@ lr-study/
 └── docs/handoff.json          写下已验证的结论和下一步
 ```
 
+## 学习率对照实验
+
+**把学习率从 `0.001` 降到 `0.0003`，验证集准确率会提高吗？** 以下示例展示如何在 `lr-study/` 中组织这项研究。训练数据和训练脚本由你提供。
+
+1. **写下假设。** 在 `experiments/1.2 Experiments.md` 记录问题、对照组和评价指标。在 `docs/handoff.json` 写下目标和下一步，用 `make status` 查看交接内容。
+2. **固定比较条件。** 在 `datasets/` 记录数据划分，在 `benchmarks/` 定义准确率的计算方法。准备 `configs/baseline.yaml` 和 `configs/lower-lr.yaml`，保持模型、数据划分、随机种子和训练轮数一致，只改学习率。
+3. **运行并记录。** 把训练逻辑放在 `src/lr_study/`，按[实验入口约定](template/docs/README.md#代码与本地文件)编写 `scripts/train.py`。提交代码和配置后分别运行两组实验，在实验索引中并列记录 Git 提交、配置、命令和实测值。
+4. **交给合作者复算。** 按[保存实验](template/docs/README.md#保存实验)为两次运行分别创建清单。把要复算的运行编号写入交接记录的 `run` 字段。合作者按[换机验收](template/docs/README.md#换机验收)恢复文件，再执行记录的命令核对准确率。
+5. **整理图表并发布。** 将 `accuracy.pdf` 和 `accuracy.tex` 放在 `publications/figures/`，从论文笔记链接到实验记录。按[开源导出](template/docs/README.md#开源导出)在 `tools/release-files.txt` 中选定可以公开的代码、配置和图表。
+
 ## 继续阅读
 
-- **创建和维护项目** · [初始化选项](docs/README.md#初始化选项) · [更新已有项目](docs/README.md#更新项目) · [维护模板](docs/README.md#维护模板)
+- **创建和维护项目** · [初始化选项](docs/README.md#初始化选项) · [固定模板版本](docs/README.md#固定模板版本) · [更新已有项目](docs/README.md#更新项目) · [维护模板](docs/README.md#维护模板)
 - **日常研究** · [研究目录](template/docs/README.md#研究目录) · [云端接力](template/docs/README.md#云端接力) · [提交前检查](template/docs/README.md#提交前检查) · [开源导出](template/docs/README.md#开源导出)

@@ -1,12 +1,12 @@
 # Research Project Template
 
-[中文](README.md) · [Quick start](#quick-start) · [Template guide](docs/README.md#english) · [Generated project guide](template/docs/README.md#english)
+[中文](README.md) · [Quick start](#quick-start) · [Research example](#comparing-learning-rates) · [Template guide](docs/README.md#english) · [Generated project guide](template/docs/README.md#english)
 
 Use [Copier](https://copier.readthedocs.io/) to create a Python research repository where researchers and AI agents can trace a paper figure back to an experiment, pick up work on another machine and export selected files for publication.
 
 ## From research question to paper
 
-Imagine comparing two learning rates. A few weeks later, a collaborator asks which data produced the curves in your paper, how to reproduce them and which files can be shared.
+Could a collaborator reproduce a curve in your paper six months later? Keep the data split, evaluation method and run commands together, and link your paper notes to the experiment that produced the curve.
 
 ```mermaid
 flowchart LR
@@ -18,14 +18,7 @@ flowchart LR
     F -->|Restore on another machine| C
 ```
 
-| Question | Where to look in the generated project |
-| --- | --- |
-| Did only the learning rate change? | Compare the two files in `configs/`, use the same protocol from `benchmarks/` and record metrics and rerun commands in `experiments/`. |
-| Where should the next person start? | Record progress in `docs/handoff.json`. Run `make status` to see the next step and `make resume` to verify and restore saved files from external storage. |
-| Which run produced the curve? | Link the paper notes to the experiment record. Keep each figure and its matching LaTeX source in `publications/figures/`. Run `make check` to check links, figure sources and code. |
-| How do we share the code and figures? | Select individual files in `tools/release-files.txt`, test the snapshot and export it to a separate directory. Internal notes and Git history stay in the original repository by default. |
-
-[See how to organize the learning rate comparison](docs/README.md#example-comparing-learning-rates)
+Run `make check` to check code, note links and figure sources. On a new machine, `make resume` verifies and restores saved files from external storage. For publication, export selected files to a separate directory. Internal notes and Git history stay in the original repository by default.
 
 ## Quick start
 
@@ -65,7 +58,17 @@ lr-study/
 └── docs/handoff.json          Record verified findings and the next step
 ```
 
+## Comparing learning rates
+
+**Does reducing the learning rate from `0.001` to `0.0003` improve validation accuracy?** Here is how to organize that study in `lr-study/`. You supply the training data and script.
+
+1. **State the hypothesis.** Record the question, baseline and metric in `experiments/1.2 Experiments.md`. Write the goal and next step in `docs/handoff.json` and run `make status` to preview the handoff.
+2. **Control the comparison.** Document the data split in `datasets/` and the accuracy calculation in `benchmarks/`. Create `configs/baseline.yaml` and `configs/lower-lr.yaml`. Keep the model, split, seed and epoch count fixed and vary only the learning rate.
+3. **Run both configurations.** Put training logic in `src/lr_study/` and the entry point in `scripts/train.py`. Commit the code and configurations before running them. Record the Git commit, configuration, command and measured accuracy for each run in the experiment index.
+4. **Hand off a run.** Follow [cloud recovery](template/docs/README.md#cloud-recovery) to save a separate manifest for each run. Set `run` in the handoff to the ID your collaborator should reproduce. After restoring the files, they can run the recorded command and compare accuracy.
+5. **Prepare the paper.** Keep `accuracy.pdf` and `accuracy.tex` together in `publications/figures/` and link the paper notes to the experiment record. Select the code, configurations and figures in `tools/release-files.txt` for [public export](template/docs/README.md#public-export).
+
 ## Further reading
 
-- **Project setup and maintenance** · [Initialization options](docs/README.md#initialization-options) · [Update a project](docs/README.md#update-a-project) · [Maintain the template](docs/README.md#maintenance)
+- **Project setup and maintenance** · [Initialization options](docs/README.md#initialization-options) · [Pin a template revision](docs/README.md#pin-a-template-revision) · [Update a project](docs/README.md#update-a-project) · [Maintain the template](docs/README.md#maintenance)
 - **Research workflow** · [Research layout](template/docs/README.md#research-layout) · [Cloud recovery](template/docs/README.md#cloud-recovery) · [Checks](template/docs/README.md#checks) · [Public export](template/docs/README.md#public-export)

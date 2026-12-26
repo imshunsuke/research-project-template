@@ -2,11 +2,11 @@
 
 [English](#english) · [生成项目的完整指南](../template/docs/README.md) · [返回首页](../README.md)
 
+[初始化选项](#初始化选项) · [固定模板版本](#固定模板版本) · [研究示例](../README.md#学习率对照实验) · [云端验收](#云端验收) · [开源导出](#导出开源版本) · [更新项目](#更新项目) · [维护模板](#维护模板)
+
 ## 创建项目
 
 首次使用请从[首页的快速开始](../README.md#快速开始)下载模板。准备 Git、Bash、Make、Python 3 和 [uv](https://docs.astral.sh/uv/)，在模板根目录执行下列命令。请选择模板仓库之外的新目录或空目录。
-
-[初始化选项](#初始化选项) · [研究示例](#学习率对照实验) · [云端验收](#云端验收) · [开源导出](#导出开源版本) · [更新项目](#更新项目) · [维护模板](#维护模板)
 
 ```sh
 ./scripts/init_project.sh ../my-project --name "My Research Project" --slug my-project
@@ -25,15 +25,16 @@ make check
 - `--force` 会覆盖同名模板文件。如果目标仓库还没有提交，默认的首次提交也会纳入目录中原有且未被 Git 忽略的文件。
 - `--no-git-init` 跳过建仓和初始提交。检查依赖 Git，运行检查前需先建仓。
 
-## 学习率对照实验
+## 固定模板版本
 
-以[快速开始](../README.md#快速开始)创建的 `lr-study/` 为例。假设你想检验，把学习率从 `0.001` 降到 `0.0003` 能否提高验证集准确率。下列实验文件由研究者按需创建，模板不附带训练数据和训练脚本。
+团队要用同一版模板创建多个项目时，在干净的模板仓库根目录取得当前提交的完整 Git 哈希，并用 `--vcs-ref` 指定它。
 
-1. **写下假设。** 在 `experiments/1.2 Experiments.md` 记录问题、对照组和评价指标。先在 `docs/handoff.json` 写下目标和下一步，用 `make status` 确认接手人会看到什么。
-2. **固定比较条件。** 在 `datasets/` 记录同一份数据划分，在 `benchmarks/` 定义准确率的计算方法。准备 `configs/baseline.yaml` 和 `configs/lower-lr.yaml`，保持模型、随机种子和训练轮数一致，只改学习率。
-3. **运行并记录。** 把训练逻辑放在 `src/lr_study/`，按[实验入口约定](../template/docs/README.md#代码与本地文件)编写 `scripts/train.py`。提交代码和配置后分别运行两组实验，在实验索引中并列记录提交、配置、命令和实测值。
-4. **交给合作者复算。** 按[保存实验](../template/docs/README.md#保存实验)为两次运行分别创建清单。把要复算的运行编号写入交接记录的 `run` 字段。合作者按[换机验收](../template/docs/README.md#换机验收)恢复文件，再执行记录的命令核对准确率。
-5. **整理图表并发布。** 将 `accuracy.pdf` 和 `accuracy.tex` 放在 `publications/figures/`，从论文笔记链接到实验记录。按[开源导出](#导出开源版本)选择可以公开的代码、配置和图表。
+```sh
+template_rev="$(git rev-parse HEAD)"
+./scripts/init_project.sh ../pinned-study --name "Pinned Study" --vcs-ref "$template_rev"
+```
+
+把 `template_rev` 的值分享给团队。即使主分支有了新提交，其他人仍可将同一个哈希传给 `--vcs-ref`。在生成项目的 `.copier-answers.yml` 中，`_src_path` 标识模板来源，`_commit` 记录所用版本。实验记录还应单独注明运行时科研项目自身的 Git 提交。
 
 ## 云端验收
 
@@ -61,7 +62,7 @@ make check
 
 [Back to the overview](../README.en.md) · [Generated project guide](../template/docs/README.md#english)
 
-[Initialization options](#initialization-options) · [Research example](#example-comparing-learning-rates) · [Cloud setup](#cloud-setup) · [Public export](#public-export) · [Update a project](#update-a-project) · [Maintenance](#maintenance)
+[Initialization options](#initialization-options) · [Pin a template revision](#pin-a-template-revision) · [Research example](../README.en.md#comparing-learning-rates) · [Cloud setup](#cloud-setup) · [Public export](#public-export) · [Update a project](#update-a-project) · [Maintenance](#maintenance)
 
 ### Create a project
 
@@ -84,15 +85,16 @@ The [initializer](../bin/research-init) sets up Git, hooks and a baseline commit
 
 New projects include `benchmarks/` and `examples/`. The optional `models/` directory is already on the allowlist. Create it only when sharing or publishing model metadata, as described in the [project guide](../template/docs/README.md#research-layout).
 
-### Example comparing learning rates
+### Pin a template revision
 
-Use the `lr-study/` project from the [quick start](../README.en.md#quick-start). Does reducing the learning rate from `0.001` to `0.0003` improve validation accuracy? You supply the training data, code and experiment files for this example.
+To create several projects from the same template revision, start in a clean template checkout and pass the full Git commit hash to `--vcs-ref`.
 
-1. **State the hypothesis.** Record the question, baseline and metric in `experiments/1.2 Experiments.md`. Write the goal and next step in `docs/handoff.json` and run `make status` to preview the handoff.
-2. **Control the comparison.** Document the data split in `datasets/` and the accuracy calculation in `benchmarks/`. Create `configs/baseline.yaml` and `configs/lower-lr.yaml`. Keep the model, seed and epoch count fixed and vary only the learning rate.
-3. **Run both configurations.** Put training logic in `src/lr_study/` and the entry point in `scripts/train.py`. Commit the code and configurations before running them. Record each commit, configuration, command and measured accuracy side by side in the experiment index.
-4. **Hand off a run.** Follow [cloud recovery](../template/docs/README.md#cloud-recovery) to save a separate manifest for each run. Set `run` in the handoff to the ID your collaborator should reproduce. After restoring the files, they can run the recorded command and compare accuracy.
-5. **Prepare the paper.** Keep `accuracy.pdf` and `accuracy.tex` together in `publications/figures/` and link the paper notes to the experiment record. Select the code, configurations and figures for [public export](#public-export).
+```sh
+template_rev="$(git rev-parse HEAD)"
+./scripts/init_project.sh ../pinned-study --name "Pinned Study" --vcs-ref "$template_rev"
+```
+
+Share the value of `template_rev` with your team. They can pass that same hash to `--vcs-ref` even after the main branch advances. In the generated project, `.copier-answers.yml` records the template source in `_src_path` and its revision in `_commit`. Record the research project's own Git commit separately for each experiment.
 
 ### Cloud setup
 
