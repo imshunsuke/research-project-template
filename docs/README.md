@@ -20,6 +20,8 @@ make check
 - 对已初始化的项目再次运行，默认只补缺失文件。`--force` 会覆盖已有的同名模板文件。
 - `--no-git-init` 跳过建仓和初始提交。检查依赖 Git，运行检查前需先建仓。
 
+首次在新路径或空目录（允许已有 `.git`）创建项目时，脚本先在临时目录生成文件和 `uv.lock`。如果 Copier 或 `uv lock` 失败，修正报错后直接重试，无需 `--force`。已有项目的补文件和覆盖操作仍在原目录进行。
+
 ## 云端验收
 
 新项目生成并提交 `uv.lock`。初始化会优先把模板的 HTTPS 或 SSH Git 地址写入 `.copier-answers.yml` 的 `_src_path`。共享前确认该地址和 `_commit` 对其他机器可用。若模板只有本地路径，先将来源改为团队可访问的 Git 地址。
@@ -55,6 +57,8 @@ make check
 The [initializer](../bin/research-init) sets up Git, hooks and a baseline commit. The slug supplies the distribution name and its hyphens become underscores in the default import name. Use `--author`, `--description` and `--python-version` (default 3.12), or `--interactive`. Select a revision with `--vcs-ref`. Repeating initialization fills missing files. Use `--force` only when overwriting matching files is intended. With `--no-git-init`, initialize Git before running checks.
 
 New projects include `benchmarks/` and `examples/`. The optional `models/` directory is already on the allowlist. Create it only when sharing or publishing model metadata, as described in the [project guide](../template/docs/README.md#research-layout).
+
+For a new path or an empty directory (apart from `.git`), the initializer prepares the project and `uv.lock` in a temporary directory. If Copier or `uv lock` fails, fix the error and retry without `--force`. Existing projects are still updated in place.
 
 New projects track `uv.lock`. Before sharing, confirm the Git origin recorded in `.copier-answers.yml` and the selected revision are accessible from another machine. Replace any local template path with a shared Git URL. Follow [cloud recovery](../template/docs/README.md#cloud-recovery) on the intended platform and verify real storage access and a known result.
 
