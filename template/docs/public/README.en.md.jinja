@@ -13,4 +13,10 @@ python -m pip install .
 python -I -m unittest discover -s tests
 ```
 
-The test imports the installed configuration module and checks that it rejects invalid configuration names.
+The tests load a temporary YAML configuration through the installed package and check errors for invalid names and missing files.
+
+## Loading experiment configurations
+
+Import `load_config` from `{{ package_name }}.config`. After installation, run `load_config("train")` from the project root to read `configs/train.yaml` under the current working directory. From elsewhere, specify the directory containing the YAML files with `load_config("train", config_dir="/workspace/configs")`.
+
+The installed package does not include experiment configurations. Check that the project includes the required YAML files or supply your own before running an experiment.

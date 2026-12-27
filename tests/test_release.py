@@ -60,6 +60,13 @@ class GeneratedReleaseTests(unittest.TestCase):
         exported = self.output / "configs"
         self.assertEqual(list(exported.iterdir()), [exported / "example.yaml"])
         self.assertEqual((exported / "example.yaml").read_bytes(), b"seed: 42\n")
+        self.run_ok(
+            "uv", "run", "--isolated", "--no-project", "--python", "3.12", "--with", ".",
+            "python", "-I", "-c",
+            "from release_demo.config import load_config\n"
+            "assert load_config('example') == {'seed': 42}\n",
+            cwd=self.output,
+        )
 
     def test_bilingual_readmes_use_one_reviewed_figure_from_commit_to_export(self):
         figures = self.project / "publications/figures"

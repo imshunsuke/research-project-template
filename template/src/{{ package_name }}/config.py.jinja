@@ -6,13 +6,16 @@ import yaml
 from . import ROOT
 
 
-def load_config(name):
-    """Load a named YAML configuration from configs/."""
+def load_config(name, *, config_dir=None):
+    """Read a YAML stem from an explicit directory or the project's configs/."""
     if "/" in name or "\\" in name or ".." in name:
         raise ValueError(f"configs/: invalid config name {name!r}; pass a stem under configs/")
-    path = ROOT / "configs" / f"{name}.yaml"
+    if config_dir is None:
+        in_source_tree = Path(__file__).resolve().parents[1].name == "src"
+        config_dir = (ROOT if in_source_tree else Path.cwd()) / "configs"
+    path = Path(config_dir) / f"{name}.yaml"
     if not path.is_file():
-        raise FileNotFoundError(f"{path}: configuration file not found; create {path.relative_to(ROOT)}")
+        raise FileNotFoundError(f"{path}: configuration file not found; check the file or pass config_dir")
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     if data is None:
         return {}
