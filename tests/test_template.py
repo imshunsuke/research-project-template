@@ -114,6 +114,37 @@ class TemplateInitTests(unittest.TestCase):
             self.assertIn("[English](README.en.md)", (dest / "README.md").read_text(encoding="utf-8"))
             self.assertIn("[中文](README.md)", (dest / "README.en.md").read_text(encoding="utf-8"))
 
+    def test_force_in_nonempty_directory_leaves_existing_files_untracked(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "existing"
+            dest.mkdir()
+            data = dest / "unrelated.csv"
+            data.write_bytes(b"sample,score\n1,42\n")
+            result = run([str(INIT), str(dest), "--force"], cwd=ROOT)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue((dest / ".git").is_dir())
+            self.assertTrue((dest / "README.md").is_file())
+            self.assertEqual(data.read_bytes(), b"sample,score\n1,42\n")
+            self.assertNotEqual(run(["git", "rev-parse", "--verify", "HEAD"], cwd=dest).returncode, 0)
+            self.assertEqual(subprocess.check_output(["git", "ls-files"], cwd=dest), b"")
+            self.assertIn("Skipped initial commit", result.stdout)
+
+    def test_initialization_preserves_unborn_index_even_with_empty_worktree(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp)
+            subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
+            data = dest / "unrelated.csv"
+            data.write_bytes(b"staged only\n")
+            subprocess.run(["git", "add", "--", data.name], cwd=dest, check=True)
+            data.unlink()
+            index = ["git", "ls-files", "--stage", "-z"]
+            before = subprocess.check_output(index, cwd=dest)
+            result = run([str(INIT), str(dest)], cwd=ROOT)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotEqual(run(["git", "rev-parse", "--verify", "HEAD"], cwd=dest).returncode, 0)
+            self.assertEqual(subprocess.check_output(index, cwd=dest), before)
+            self.assertFalse(data.exists())
+
     def test_models_directory_is_optional_and_preapproved(self):
         with tempfile.TemporaryDirectory() as temp:
             dest = Path(temp) / "optional-models"
