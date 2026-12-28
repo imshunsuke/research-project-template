@@ -22,11 +22,24 @@
 
 三者共用同一安装脚本。准备 Bash、Git、Make 和下载依赖所需的网络。环境快照用于加速。把代码、配置、`uv.lock`、实验清单和[交接记录](handoff.json)通过 PR 同步到 Git。用 `goal`、`verified`、`next` 写清目标、已验证结论与下一条命令，`tracker` 可链接 Issue 或 Linear。没有保存实验时 `run` 留为 `null`。并行任务各用独立分支和运行编号。
 
+### 核验已提交的产物
+
+小型结果和图表随 Git 走。提交后，用项目的 Python 记录本次选中的配置、输入清单和结果，换机后用同一份记录复核。示例路径要换成实际文件。工具只读这些文件，自动记录归档提交、模板版本、已提交的 `uv.lock` 以及各文件的字节数和 SHA-256。
+
+```sh
+python3 tools/research_snapshot.py record trial-01.json --config configs/trial.yaml \
+  --input datasets/manifests/split.json --output experiments/trial/result.json
+python3 tools/research_snapshot.py verify trial-01.json --checkout
+python3 tools/research_snapshot.py restore trial-01.json ../trial-01-recovered
+```
+
+保留清单，交接时将其随结果一起评审，存放在对应实验目录。后续版本会变化，去掉 `--checkout` 只核对清单指定的 Git 提交。`restore` 只写入全新的目录。缺少历史时先取回对应提交。归档提交记录文件当时的版本，实验运行时的代码和数据版本还要由实验程序记录。Git LFS 指针不能证明权重原件可用。
+
 ### 保存实验
 
 在平台配置 `RESEARCH_STORE`，所有接手人使用同一项目专属位置。可选仓库外已挂载的持久目录绝对路径，或 `s3://bucket/project`。后者需要 [AWS CLI](https://docs.aws.amazon.com/cli/latest/reference/s3/cp.html) 和运行阶段的对象存储访问权限。使用 [Cloudflare R2](https://developers.cloudflare.com/r2/examples/aws/aws-cli/) 时配置 S3 端点和区域 `auto`。优先由平台按需签发短期凭据，恢复只需读取。安装和 CI 使用合成数据，无需真实凭据。
 
-先提交实际运行的代码、配置和锁文件。工作区干净后，对已写完的文件执行以下命令。各文件参数可重复，至少提供一个文件。这里假设实验已产生示例中的文件。
+原始输入、检查点和未跟踪的结果保存在外部。先提交实际运行的代码、配置和锁文件。工作区干净后，对已写完的文件执行以下命令。各文件参数可重复，至少提供一个文件。这里假设实验已产生示例中的文件。
 
 ```sh
 .venv/bin/python -m tools.artifacts save trial-01 --config configs/trial.yaml \
@@ -76,7 +89,7 @@ git status --porcelain
 
 - 新增目录要逐层登记到 `tools/lint/allowed-directories.txt`。新增 Markdown 路径经明确批准后写入 `git rev-parse --git-path info/approved-markdown-paths` 返回的文件，GitLab 合并请求使用 `APPROVED_MARKDOWN_PATHS_FILE`。
 - [检查工具](../tools/lint/) 会核对模块依赖、代码注释、笔记层级、链接、文献顺序、图表源文件和图谱。源码仅保留首行 shebang 和合法的 PEP 723 脚本元数据注释。按报错中的路径和行号修复，再运行检查。
-- 更新模板前先让工作区保持干净。保留 `.copier-answers.yml`，运行 `uvx copier update --defaults`，检查合并差异后重新执行 `make check`。
+- 保留 `.copier-answers.yml`。在模板仓库用 `bin/research-update update <项目目录>` 预览，核对版本，在干净的评审分支加 `--apply`，检查差异并运行 `make check` 后提交 PR。
 
 ## 开源导出
 
@@ -128,6 +141,8 @@ Set up Bash, Git, Make and network access for installation. In [Codex Cloud](htt
 3. Commit the code, configuration and `uv.lock`. From a clean tree, [save explicit, closed files](#保存实验). Repeat flags for multiple files. The tool reads back each object and records paths, hashes and the Git revision in `experiments/manifests/<run>.json`. Set `run` to that ID and push the handoff and manifest together. Unsaved scratch files are disposable. Private handoff, manifests and agent settings stay out of public exports.
 4. Clone the remote branch on a fresh machine. Run `bash scripts/setup.sh`, `make status` and, for a saved run, `make resume`. Check for a clean Git tree. Recovery validates configuration, lock and object hashes before writing missing files. Conflicts stop recovery. Allow temporary disk space and hard links. Use `.venv/bin/python -m tools.artifacts verify RUN` to check storage or `restore RUN` for another ID.
 5. Confirm the code revision, then run the project's own checkpoint loader or recomputation command. Record the actual result, expected tolerance and run ID in the PR. Setup includes `make check`. Its synthetic recovery tests also run separately with `make recovery-check` without private data or credentials.
+
+Use [Git snapshots](#核验已提交的产物) for selected tracked files. Run `python3 tools/research_snapshot.py verify trial-01.json` to check the recorded revision. Add `--checkout` to compare working files. Restore to a new directory only. The archive commit identifies the files and does not establish which code originally produced the result. Keep raw data and checkpoints in external storage.
 
 ## Research layout
 

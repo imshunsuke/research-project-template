@@ -32,7 +32,17 @@ make check
 
 ## 更新项目
 
-在生成的项目里确认 `git status --short` 没有输出，保留 `.copier-answers.yml`，运行 `uvx copier update --defaults`。检查三方合并的差异和冲突，检查依赖变更，缺少锁文件或依赖有变动时运行 `uv lock` 并提交 `uv.lock`，再执行 `bash scripts/setup.sh`。
+在模板仓库检出要推广的已审核提交。先合并模板，再让各项目引用可以从主分支取回的完整提交号。若通过压缩或变基合并，先按合并后的提交号重新预览。命令只读本地版本，不自动拉取、提交或推送。先看每个项目的模板版本、项目提交和工作区状态。项目已有改动时，请从该项目的目标分支另建干净工作树。
+
+```sh
+bin/research-update status ../my-project ../existing-project
+bin/research-update update ../my-project
+bin/research-update update ../my-project --apply
+```
+
+`update` 在临时克隆里用 Copier 做三方合并，列出改动。加 `--apply` 才把通过检查的差异写入项目评审分支。保留 `.copier-answers.yml`，遇到冲突、来源不匹配或版本分叉时停止。需要手工合并时只在独立分支运行 `uvx copier@9.19.2 update --defaults --vcs-ref <完整提交号>`。检查差异和依赖，必要时运行 `uv lock`。用 `bash scripts/setup.sh` 和新克隆复验，按项目分别提 PR。
+
+**已有自定义目录的项目**可先用 `bin/research-update attach ../existing-project` 预览，再加 `--apply`。仅新增 Copier 版本记录、[产物快照工具](../template/tools/research_snapshot.py)和[测试](../template/tests/test_research_snapshot.py)。后续也用 `update`，不接管项目自己的目录、CI、依赖和实验入口。用项目已安装 PyYAML 的 Python 跑 `python3 -m unittest discover -s tests -p test_research_snapshot.py`，再按[产物核验步骤](../template/docs/README.md#核验已提交的产物)检查真实文件。
 
 旧项目如有根目录 `figures/`，请将图表和对应的 LaTeX 源文件一起移到 `publications/figures/`，更新内部引用并移除空目录。原来公开的 `figures/plot.png` 可改用 `publications/figures/plot.png -> figures/plot.png` 保持公开链接不变。运行 `make check`，提交后再运行 `make release-check`。
 
@@ -60,7 +70,13 @@ New projects track `uv.lock`. Before sharing, confirm the Git origin recorded in
 
 The generated project is the internal workspace. Use `tools/release-files.txt` to publish selected files in a separate snapshot. Keep figures in `publications/figures/` and map reviewed images to the public `figures/` directory. Follow the [public export guide](../template/docs/README.md#public-export) to validate links, test the installation and export.
 
+### Update a project
+
 To update, synchronize the template if it is local. In a clean generated repository keep `.copier-answers.yml`, run `uvx copier update --defaults`, review the merge and run `uv lock` if the lockfile is missing or dependencies changed. Commit the lockfile and run `bash scripts/setup.sh`.
+
+For a reproducible rollout, pin a commit reachable from the merged template branch. After a squash or rebase, preview the merged revision again. From a reviewed template checkout, compare exact revisions with `bin/research-update status ../my-project ../existing-project`. Preview `bin/research-update update ../my-project` and add `--apply` on a clean review branch to apply a conflict-free patch. Keep `.copier-answers.yml`. Check dependency changes, update `uv.lock` if needed, run setup, verify a new clone and open a PR for each project. The tool never commits or pushes.
+
+Projects with their own layout can use `bin/research-update attach ../existing-project` first. Review the preview and repeat with `--apply`. This scope adds only Copier answers, the [snapshot tool](../template/tools/research_snapshot.py) and its test. Subsequent updates keep that scope. Use Python with PyYAML to run `python3 -m unittest discover -s tests -p test_research_snapshot.py`.
 
 If a project still has a top-level `figures/`, move figures and their LaTeX sources together to `publications/figures/`. Update internal references and remove the empty directory. A mapping such as `publications/figures/plot.png -> figures/plot.png` preserves the public URL. Run `make check`, commit and run `make release-check`.
 

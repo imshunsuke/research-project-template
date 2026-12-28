@@ -31,7 +31,7 @@ jobs:
 
       - name: Confirm Copier is available
         run: |
-          uvx copier --version || {
+          uvx copier@9.19.2 --version || {
             echo "Failed to install or run Copier through uvx."
             echo "Fix: install uv from https://docs.astral.sh/uv/ and retry."
             exit 1

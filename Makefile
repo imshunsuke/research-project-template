@@ -5,7 +5,7 @@ PYTHON ?= python3
 lint:
 	bash -n scripts/init_project.sh
 	bash -n scripts/check.sh
-	$(PYTHON) -m py_compile bin/research-init
+	$(PYTHON) -m py_compile bin/research-init bin/research-update
 	$(PYTHON) -m compileall -q tests
 
 test:

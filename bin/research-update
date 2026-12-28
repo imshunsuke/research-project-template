@@ -1,0 +1,203 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["PyYAML==6.0.3"]
+# ///
+"""Preview a Copier upgrade from this template checkout. Apply only on a clean review branch."""
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+TEMPLATE = Path(__file__).resolve().parents[1]
+ANSWERS = ".copier-answers.yml"
+ARTIFACTS = {ANSWERS, "tools/research_snapshot.py", "tests/test_research_snapshot.py"}
+
+
+def git(root, *args, data=None):
+    return subprocess.check_output(
+        ["git", *args], cwd=root, input=data,
+        env={**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "GIT_OPTIONAL_LOCKS": "0"},
+    )
+
+
+def text(root, *args):
+    return git(root, *args).decode().strip()
+
+
+def repository(url):
+    match = re.fullmatch(r"(?:https://|git@|ssh://git@)([A-Za-z0-9.-]+)[:/]([\w.-]+(?:/[\w.-]+)+)", url)
+    if not match or ".." in match[2].split("/"):
+        raise ValueError("expected a portable template Git origin without credentials")
+    return (match[1].lower(), match[2].removesuffix(".git"))
+
+
+def revision(ref):
+    return text(TEMPLATE, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
+
+
+def dirty_tree(root):
+    return bool(git(root, "status", "--porcelain", "--untracked-files=normal"))
+
+
+def review_branch(root):
+    branch = text(root, "branch", "--show-current")
+    defaults = text(root, "for-each-ref", "--format=%(symref:lstrip=3)", "refs/remotes/*/HEAD")
+    if branch and (branch in {"main", "master"} or branch in defaults.splitlines()):
+        raise ValueError("switch to a dedicated review branch or use a detached worktree")
+    return branch
+
+
+def project(root, target):
+    if Path(text(root, "rev-parse", "--show-toplevel")).resolve() != root or root == TEMPLATE:
+        raise ValueError("choose the root of a separate Git project")
+    head = text(root, "rev-parse", "HEAD")
+    dirty = dirty_tree(root)
+    state = "unmanaged"
+    answers = None
+    path = root / ANSWERS
+    if path.is_symlink():
+        raise ValueError("refusing linked Copier answers")
+    if path.exists():
+        answers = yaml.safe_load(path.read_bytes())
+        if repository(answers["_src_path"]) != repository(text(TEMPLATE, "config", "--get", "remote.origin.url")):
+            raise ValueError("Copier source differs from the template origin")
+        scope = answers.get("template_scope", "project")
+        if scope not in {"project", "artifacts"}:
+            raise ValueError("unknown template scope")
+        if not re.fullmatch(r"[a-zA-Z0-9_.+-]+", answers["_commit"]):
+            raise ValueError("invalid template revision")
+        if scope == "artifacts" and any(
+            not (root / name).is_file() or (root / name).is_symlink() for name in ARTIFACTS
+        ):
+            raise ValueError("incomplete artifact tracking files")
+        old = revision(answers["_commit"])
+        if old == target:
+            state = "current"
+        elif text(TEMPLATE, "merge-base", old, target) == old:
+            state = "upgrade"
+        else:
+            state = "diverged"
+        print(f"{root.name}  {scope}  {old[:12]} -> {target[:12]}", end="  ")
+    else:
+        print(f"{root.name}  no Copier record", end="  ")
+    print(f"{state}  project {head[:12]}  {'dirty' if dirty else 'clean'}")
+    return head, dirty, answers, state
+
+
+def copier(directory, target, *args, source=None):
+    env = {
+        **os.environ,
+        "GIT_LFS_SKIP_SMUDGE": "1",
+        "COPIER_CACHE_DIR": str(directory.parent / "copier-cache"),
+    }
+    if source:
+        mirror = directory.parent / "template.git"
+        git(TEMPLATE, "clone", "--bare", "--shared", "--quiet", "--", str(TEMPLATE), str(mirror))
+        git(mirror, "update-ref", "refs/heads/copier-preview", target)
+        git(mirror, "symbolic-ref", "HEAD", "refs/heads/copier-preview")
+        index = int(env.get("GIT_CONFIG_COUNT", 0))
+        env["GIT_CONFIG_COUNT"] = str(index + 1)
+        env[f"GIT_CONFIG_KEY_{index}"] = f"url.{mirror.as_uri()}.insteadOf"
+        env[f"GIT_CONFIG_VALUE_{index}"] = source
+    subprocess.run(
+        ["uvx", "copier@9.19.2", *args, "--vcs-ref", target, "--quiet", "--defaults", "--skip-tasks"],
+        cwd=directory, env=env, check=True,
+    )
+
+
+def prepare(work, target, answers):
+    if answers is None:
+        source = text(TEMPLATE, "config", "--get", "remote.origin.url")
+        host, path = repository(source)
+        if any((work / name).exists() or (work / name).is_symlink() for name in ARTIFACTS):
+            raise ValueError("artifact tracking would replace an existing file")
+        copier(work, target, "copy", "--data", "template_scope=artifacts", str(TEMPLATE), ".")
+        metadata = yaml.safe_load((work / ANSWERS).read_bytes())
+        metadata["_src_path"] = f"https://{host}/{path}.git"
+        (work / ANSWERS).write_text(yaml.safe_dump(metadata), encoding="utf-8")
+        scope = "artifacts"
+    else:
+        scope = answers.get("template_scope", "project")
+        copier(work, target, "update", source=answers["_src_path"])
+    unresolved = text(work, "diff", "--name-only", "--diff-filter=U")
+    if unresolved:
+        raise ValueError(f"Copier conflicts in the preview, original untouched:\n{unresolved}")
+    after = yaml.safe_load((work / ANSWERS).read_bytes())
+    if after["_commit"] != target or after["template_scope"] != scope:
+        raise ValueError("Copier returned an unexpected revision or scope")
+    git(work, "add", "--all")
+    names = set(git(work, "diff", "--cached", "--name-only", "--no-renames", "-z").decode().split("\0")[:-1])
+    if scope == "artifacts":
+        if not names <= ARTIFACTS or not all((work / p).is_file() for p in ARTIFACTS):
+            raise ValueError("artifact-only upgrade would change an unexpected path")
+        if not answers and names != ARTIFACTS:
+            raise ValueError("required artifact tracking file is ignored")
+    git(work, "diff", "--cached", "--check")
+    print(text(work, "diff", "--cached", "--stat"))
+    return git(work, "diff", "--cached", "--binary", "--full-index", "--no-ext-diff", "--no-textconv")
+
+
+def upgrade(args, target):
+    root = args.project.resolve()
+    head, dirty, answers, state = project(root, target)
+    if args.action == "attach" and answers is not None:
+        raise ValueError("already attached, use update")
+    if args.action == "update" and not answers:
+        raise ValueError("no Copier answers, use attach for artifact tracking only")
+    if state == "current":
+        return
+    if state == "diverged":
+        raise ValueError("refusing a downgrade or unrelated history")
+    if dirty:
+        raise ValueError("choose a clean, committed checkout")
+    branch = review_branch(root) if args.apply else None
+    for name in ("tools", "tests"):
+        if (root / name).is_symlink():
+            raise ValueError(f"refusing linked directory: {name}")
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp) / "preview"
+        git(root, "clone", "--shared", "--no-checkout", "--quiet", "--", str(root), str(work))
+        git(work, "checkout", "--quiet", "--detach", head)
+        patch = prepare(work, target, answers)
+    if args.apply and review_branch(root) != branch:
+        raise ValueError("review branch changed during preview")
+    if text(root, "rev-parse", "HEAD") != head or dirty_tree(root):
+        raise ValueError("project changed during preview")
+    git(root, "apply", "--check", "-", data=patch)
+    if not args.apply:
+        print("Preview only. Review the paths and repeat with --apply to edit this branch.")
+        return
+    git(root, "apply", "-", data=patch)
+    print("Review the diff, run project checks and submit a pull request. No commit was created.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_subparsers(required=True, dest="action")
+    status = actions.add_parser("status", help="compare local Git versions without fetching or writing")
+    status.add_argument("projects", type=Path, nargs="+")
+    for verb in ("attach", "update"):
+        sub = actions.add_parser(verb)
+        sub.add_argument("project", type=Path)
+        sub.add_argument("--apply", action="store_true", help="apply the preview to a clean review branch")
+    args = parser.parse_args()
+    target = revision("HEAD")
+    if args.action == "status":
+        for root in args.projects:
+            project(root.resolve(), target)
+    else:
+        upgrade(args, target)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyError, OSError, TypeError, ValueError, subprocess.CalledProcessError, yaml.YAMLError) as exc:
+        sys.exit(f"Update stopped: {exc}")

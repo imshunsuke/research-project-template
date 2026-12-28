@@ -1,1 +1,6 @@
-{{ _copier_answers|to_nice_yaml }}
+{%- set ref = _copier_conf.vcs_ref or '' -%}
+{%- if ref | regex_search('^(?:[0-9a-f]{40}|[0-9a-f]{64})$') -%}
+{{ dict(_copier_answers, _commit=ref) | to_nice_yaml }}
+{%- else -%}
+{{ _copier_answers | to_nice_yaml }}
+{%- endif -%}
