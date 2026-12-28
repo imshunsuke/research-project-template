@@ -19,6 +19,23 @@ resume:
 recovery-check:
 	@$(PYTHON) -m unittest discover -s tests -p test_recovery.py
 
+export JOB_CONFIG ?= configs/research-job.yaml
+export JOB_TARGET ?= ssh
+export JOB_MINUTES ?= 2
+export RUN
+JOB_CLI = "$(PYTHON)" -m tools.research_job
+.PHONY: job-plan job-probe job-submit job-status job-resume job-cancel job-fetch job-verify
+job-plan:
+	@$(JOB_CLI) plan --config "$$JOB_CONFIG"
+job-probe:
+	@$(JOB_CLI) probe
+job-submit:
+	@$(JOB_CLI) submit --config "$$JOB_CONFIG" --target "$$JOB_TARGET" --minutes "$$JOB_MINUTES"
+job-status job-resume job-cancel job-fetch:
+	@$(JOB_CLI) $(@:job-%=%) --run "$$RUN" --target "$$JOB_TARGET" --minutes "$$JOB_MINUTES"
+job-verify:
+	@$(JOB_CLI) verify --run "$$RUN"
+
 lint:
 	bash scripts/check.sh --lint
 

@@ -15,7 +15,7 @@ python_bin="${PYTHON:-python3}"
 
 bash -n scripts/init_project.sh || die "scripts/init_project.sh has invalid shell syntax" "fix the reported shell syntax and re-run bash -n scripts/init_project.sh"
 bash -n scripts/check.sh || die "scripts/check.sh has invalid shell syntax" "fix the reported shell syntax and re-run bash -n scripts/check.sh"
-"${python_bin}" -m py_compile bin/research-init || die "bin/research-init failed to compile" "fix the Python syntax error in bin/research-init"
+"${python_bin}" -m py_compile bin/research-init bin/research-update || die "template commands failed to compile" "fix the Python syntax error under bin/"
 "${python_bin}" -m compileall -q tests || die "template tests failed to compile" "fix the reported syntax error under tests/"
 "${python_bin}" -m unittest discover -s tests || die "template tests failed" "fix the failing test and re-run make test"
 
@@ -66,4 +66,5 @@ PY
     test -z "$(git status --porcelain)"
 ) || die "generated empty project checks failed" "cd into a freshly initialized project and run make check"
 
+"${tmpdir}/fresh checkout/.venv/bin/python" -B tests/check_job_cycle.py "$tmpdir" || die "research job handoff failed" "verify the generated job targets and the worker state"
 printf 'OK: template checks, fresh clone setup, clean Git state and recovery tests\n'
