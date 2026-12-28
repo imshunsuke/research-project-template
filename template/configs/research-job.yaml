@@ -1,0 +1,13 @@
+name: sum-of-squares
+entry: tools/research_job/example.py
+sources: [tools/research_job/example.cu]
+device: cpu
+environment: system
+inputs: {}
+versions: {dataset: synthetic-v1}
+params:
+  steps: 8
+  batch_size: 256
+  checkpoint_every: 2
+  delay_seconds: 0
+outputs: [metrics.json]

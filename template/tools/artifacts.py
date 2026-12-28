@@ -53,6 +53,7 @@ def checked_hash(value):
 def validate(record):
     require(isinstance(record, dict) and type(record.get("version")) is int
             and record["version"] == 1, "unsupported manifest")
+    require(record.get("storage", "external") == "external", "unsupported storage")
     require(re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", record["commit"]), "invalid Git commit")
     local(record["config"], "configs/")
     checked_hash(record["config_sha256"])
@@ -213,11 +214,10 @@ def main():
         save(args)
     else:
         record = read_run(args.run)
-        if args.action == "restore":
-            for name, key in ((record["config"], "config_sha256"), ("uv.lock", "lock_sha256")):
-                path = ROOT / name
-                require(path.is_file() and digest(path) == record[key],
-                        f"{name} differs from run {args.run}. Recover its version from {record['commit']} first")
+        for name, key in ((record["config"], "config_sha256"), ("uv.lock", "lock_sha256")):
+            path = ROOT / name
+            require(path.is_file() and not path.is_symlink() and digest(path) == record[key],
+                    f"{name} differs from run {args.run}. Recover its version from {record['commit']} first")
         transfer(record, args.action)
         print(f"{args.action}: {args.run}, {len(record['files'])} files verified, commit {record['commit']}")
 

@@ -107,7 +107,7 @@ def merge_missing(source, dest):
     return created
 
 
-def initialize_git_repo(dest):
+def initialize_git_repo(dest, *, was_empty):
     if not (dest / ".git").exists():
         init = subprocess.run(["git", "init", "-b", "main"], cwd=dest, capture_output=True, text=True)
         if init.returncode != 0:
@@ -118,6 +118,10 @@ def initialize_git_repo(dest):
         make_executable(dest / rel_path)
 
     if not git_has_commits(dest):
+        if not was_empty or subprocess.check_output(["git", "ls-files", "--cached", "-z"], cwd=dest):
+            print("Skipped initial commit because the destination or Git index already contained files.")
+            print("Review git status and stage only the files you want to commit.")
+            return
         subprocess.run(["git", "add", "-A"], cwd=dest, check=True)
         cmd = ["git"]
         if not git_identity_configured(dest):
@@ -171,13 +175,18 @@ def portable_source(template_root, dest):
 
 
 def copier_copy(template_root, dest, data, force, interactive, vcs_ref):
-    cmd = ["uvx", "copier", "copy"]
+    revision = subprocess.run(
+        ["git", "rev-parse", "--verify", "--end-of-options", f"{vcs_ref or 'HEAD'}^{{commit}}"],
+        cwd=template_root, capture_output=True, text=True,
+    )
+    if revision.returncode:
+        sys.exit("Error: fetch the requested template revision and use a valid local Git commit or ref.")
+    cmd = ["uvx", "copier@9.19.2", "copy"]
     if force:
         cmd.append("--overwrite")
     if not interactive:
         cmd.append("--defaults")
-    if vcs_ref:
-        cmd.extend(["--vcs-ref", vcs_ref])
+    cmd.extend(["--vcs-ref", revision.stdout.strip(), "--data", "template_scope=project"])
     for key, value in data.items():
         cmd.extend(["--data", f"{key}={value}"])
     cmd.extend([str(template_root), str(dest)])
@@ -274,6 +283,11 @@ def main(argv=None):
         sys.exit(f"Error: destination {dest} exists and is not a directory.")
 
     existing = dest.exists() and any(path.name != ".git" for path in dest.iterdir())
+    answers = dest / ".copier-answers.yml"
+    if answers.is_file() and re.search(
+        r"(?m)^template_scope: [\x22\x27]?artifacts[\x22\x27]?\s*$", answers.read_text(encoding="utf-8")
+    ):
+        sys.exit("This project only uses artifact tracking. Use bin/research-update update instead.")
     if existing and not looks_initialized(dest) and not args.force:
         sys.exit(
             f"Error: destination directory {dest} is not empty.\n"
@@ -342,7 +356,7 @@ def main(argv=None):
         make_executable(dest / rel_path)
 
     if not args.no_git_init:
-        initialize_git_repo(dest)
+        initialize_git_repo(dest, was_empty=not existing)
     report_git_status(dest)
 
     print(f"Initialized research project at {dest}")

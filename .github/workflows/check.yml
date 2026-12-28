@@ -15,6 +15,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
@@ -31,14 +32,21 @@ jobs:
 
       - name: Confirm Copier is available
         run: |
-          uvx copier --version || {
+          uvx copier@9.19.2 --version || {
             echo "Failed to install or run Copier through uvx."
             echo "Fix: install uv from https://docs.astral.sh/uv/ and retry."
             exit 1
           }
 
       - name: Test the template and recover a saved experiment from a fresh clone
+        env:
+          RESEARCH_TEST_SYSTEMD: "1"
         run: |
+          set -euo pipefail
+          if [ "$(loginctl show-user "$(id -u)" -p Linger --value || true)" != yes ]; then
+            sudo -n loginctl enable-linger "$(id -un)"
+            trap 'sudo -n loginctl disable-linger "$(id -un)"' EXIT
+          fi
           bash scripts/check.sh || {
             echo "Template checks failed."
             echo "Fix: run 'make check' locally, correct the reported files, and push again."
