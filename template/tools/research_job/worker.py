@@ -7,11 +7,11 @@ import datetime as dt
 import fcntl
 import hashlib
 import importlib.metadata
+import importlib.util
 import json
 import os
 import platform
 import re
-import runpy
 import shutil
 import subprocess
 import sys
@@ -442,6 +442,18 @@ def environment(spec):
     return info
 
 
+def load_entry(path):
+    spec = importlib.util.spec_from_file_location(
+        "research_entry", path, submodule_search_locations=[str(path.parent)]
+    )
+    if spec is None or spec.loader is None:
+        raise ValueError("expected an importable Python entry")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module.run
+
+
 def execute(folder, attempt):
     os.umask(0o077)
     environment_vars = clean_env()
@@ -476,9 +488,7 @@ def execute(folder, attempt):
                 transition(folder, state, "running")
                 job = Job(folder, plan, state, Path(work))
                 os.chdir(job.source)
-                sys.path.insert(0, str(job.source))
-                entry = runpy.run_path(str(job.source / spec["entry"]))["run"]
-                entry(job)
+                load_entry(job.source / spec["entry"])(job)
                 engine(folder, folder.name)
                 state["outputs"] = {
                     name: publish(folder.parent.parent, job.work / name)

@@ -226,23 +226,25 @@ class JobTests(unittest.TestCase):
         folder = self.base / "not-running"
         folder.mkdir()
         state = {"attempts": [], "checkpoint": None}
-        with patch.object(
-            worker, "require_manager", side_effect=ValueError("unavailable")
-        ), self.assertRaisesRegex(ValueError, "unavailable"):
+        with (
+            patch.object(
+                worker, "require_manager", side_effect=ValueError("unavailable")
+            ),
+            self.assertRaisesRegex(ValueError, "unavailable"),
+        ):
             worker.launch(folder, plan["plan"], state, "systemd")
         self.assertFalse(state["attempts"])
         self.assertFalse((folder / "state.json").exists())
 
     def test_explicit_source_import_works_in_isolated_worker(self):
-        module = self.project / "src" / "calculation.py"
-        module.parent.mkdir()
+        module = self.project / "tools/research_job/calculation.py"
         module.write_text("answer = 42\n")
         (self.project / ENTRY).write_text(
-            "from src.calculation import answer\n\ndef run(job):\n"
+            "from .calculation import answer\n\ndef run(job):\n"
             '    (job.work/"metrics.json").write_text(str(answer))\n'
         )
         self.commit()
-        self.change(sources=["src/calculation.py"])
+        self.change(sources=["tools/research_job/calculation.py"])
         self.fetch(self.command("submit")["run"])
         self.assertEqual((self.destination / "outputs/metrics.json").read_text(), "42")
 
