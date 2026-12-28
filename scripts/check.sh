@@ -66,4 +66,5 @@ PY
     test -z "$(git status --porcelain)"
 ) || die "generated empty project checks failed" "cd into a freshly initialized project and run make check"
 
+"${tmpdir}/fresh checkout/.venv/bin/python" -B tests/check_job_cycle.py "$tmpdir" || die "research job handoff failed" "verify the generated job targets and the worker state"
 printf 'OK: template checks, fresh clone setup, clean Git state and recovery tests\n'

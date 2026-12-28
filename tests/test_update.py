@@ -7,6 +7,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = {".copier-answers.yml", "tools/research_snapshot.py", "tests/test_research_snapshot.py"}
+JOBS = {
+    "configs/research-job.yaml", "tests/test_research_job.py",
+    "tools/research_job/__init__.py", "tools/research_job/__main__.py",
+    "tools/research_job/client.py", "tools/research_job/ssh.py",
+    "tools/research_job/worker.py", "tools/research_job/example.py",
+    "tools/research_job/example.cu",
+}
 
 
 def git(cwd, *args):
@@ -92,6 +99,43 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(set(git(self.project, "diff", "--name-only", before).splitlines()),
                          {".copier-answers.yml", "tools/research_snapshot.py"})
         self.assertIn("current", self.update("update", "--apply"))
+        self.assertEqual(git(self.project, "status", "--porcelain"), "")
+
+    def test_job_profile_only_adds_reviewed_files_and_survives_future_updates(self):
+        original = git(self.project, "rev-parse", "HEAD")
+        self.update("attach", "--jobs")
+        self.assertEqual(git(self.project, "status", "--porcelain"), "")
+        self.update("attach", "--jobs", "--apply")
+        attached = commit(self.project)
+        self.assertEqual(set(git(self.project, "diff", "--name-only", original).splitlines()), FILES | JOBS)
+        self.assertIn("artifacts+jobs", self.update("status"))
+        worker = self.source / "template/tools/research_job/worker.py"
+        worker.write_text(worker.read_text() + "\nADDITIONAL = 1\n")
+        (self.source / "template/configs/extra.yaml").write_text("private: project-only\n")
+        commit(self.source)
+        self.update("update", "--apply")
+        commit(self.project)
+        self.assertEqual(set(git(self.project, "diff", "--name-only", attached).splitlines()),
+                         {".copier-answers.yml", "tools/research_job/worker.py"})
+        self.assertIn("current", self.update("update", "--apply"))
+        self.assertEqual(git(self.project, "status", "--porcelain"), "")
+
+    def test_enable_jobs_on_an_already_current_artifact_checkout(self):
+        self.update("attach", "--apply")
+        original = commit(self.project)
+        self.update("update", "--jobs", "--apply")
+        commit(self.project)
+        self.assertEqual(set(git(self.project, "diff", "--name-only", original).splitlines()),
+                         {".copier-answers.yml"} | JOBS)
+        self.assertIn("artifacts+jobs", self.update("status"))
+
+    def test_job_opt_in_preserves_colliding_project_files(self):
+        path = self.project / "configs/research-job.yaml"
+        path.parent.mkdir()
+        path.write_text("keep: original\n")
+        commit(self.project)
+        self.update("attach", "--jobs", "--apply", error="replace an existing file")
+        self.assertEqual(path.read_text(), "keep: original\n")
         self.assertEqual(git(self.project, "status", "--porcelain"), "")
 
     def test_project_upgrade_keeps_custom_files_and_detects_conflicts_before_apply(self):
