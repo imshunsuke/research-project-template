@@ -427,10 +427,7 @@ def clean_env():
 
 
 def environment(spec):
-    packages = sorted(
-        (d.metadata.get("Name", ""), d.version)
-        for d in importlib.metadata.distributions()
-    )
+    packages = sorted((d.name, d.version) for d in importlib.metadata.distributions())
     info = {
         "python": platform.python_version(),
         "machine": platform.machine(),
