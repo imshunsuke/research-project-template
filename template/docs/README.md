@@ -22,11 +22,44 @@
 
 三者共用同一安装脚本。准备 Bash、Git、Make 和下载依赖所需的网络。环境快照用于加速。把代码、配置、`uv.lock`、实验清单和[交接记录](handoff.json)通过 PR 同步到 Git。用 `goal`、`verified`、`next` 写清目标、已验证结论与下一条命令，`tracker` 可链接 Issue 或 Linear。没有保存实验时 `run` 留为 `null`。并行任务各用独立分支和运行编号。
 
+### 让计算节点跑长实验
+
+先提交代码和依赖。一次只改 [一份 YAML](../configs/research-job.yaml)。`make job-plan` 在本机列出编号和要发送的内容。先用 `make job-submit JOB_TARGET=local` 在前台算一次，示例对 1 到 2048 求平方和，预期为 2865409024。
+
+把 `ID` 换成完整运行编号。只有远程提交、查询、停止、续跑和取回需要审批。
+
+1. `make job-probe` 校验私网路由和主机公钥，`make job-submit` 提交并返回编号。
+2. 换机后用 `make job-status RUN=ID` 查询。需要暂停时用 `make job-cancel RUN=ID`，已有检查点会保留。中断后用 `make job-resume RUN=ID` 继续。
+3. `make job-fetch RUN=ID` 取回 YAML、结果和回执，`make job-verify RUN=ID` 离线核对已下载文件。
+
+**一次性接入**　SSH 模式要求已有兼容的审批网关。Codex Cloud 私有环境通过托管 TCP 代理访问节点的 22 端口。设置 `SPARK_SERVICE_HOST`、`SPARK_SSH_USER` 和在独立渠道核实的 `SPARK_SSH_HOSTKEY`（Ed25519 公钥）。在手机上核对操作、编号前缀和时长后批准。每次连接使用临时密钥，`JOB_MINUTES` 默认 2 分钟，只限制登录。审批允许以该账号启动登录结束后仍运行的代码，只提交审查过的入口。模板不配置网络、网关和设备权限。
+
+**节点要求**　Linux、Python 3.10+、用户级 systemd 和已启用的 lingering。节点本机可用 `JOB_TARGET=systemd`。默认 Python 为系统环境，也可将 `environment` 设为已准备好的 `~/.local/share/research-envs/<名称>/bin/python` 对应的名称。CUDA 示例还需空闲的 NVIDIA 显卡、驱动和 nvcc。显卡忙时拒绝本次运行，空闲检查无法替代共享机器的调度器。
+
+**接入自己的实验**　按[示例](../tools/research_job/example.py)实现 `run(job)`。用 `params` 配置参数，`versions` 记录模型和数据版本。只传 YAML、入口、`sources` 列出的源码和执行器，合计最多 8 MiB。不要包含凭据。数据预先放在节点上，用安装了 PyYAML 的 Python 在节点项目里运行 `python -m tools.research_job stage /path/to/input`，把返回的哈希写入 `inputs`。通过 `job.inputs` 读取校验过的文件。在 `job.work` 写入 `outputs` 列出的文件。定期调用 `job.checkpoint(step, path)` 保存完整进度，包括需要恢复的随机状态。重启时读取 `job.previous` 和 `job.step`。
+
+**断线与交接**　保存完整编号。相同提交和输入重复提交只返回已有状态。先查询，仍在运行就让它继续。节点重启或进程退出后手动续跑，沿用冻结的代码和配置，环境变化或检查点损坏会报错。无检查点时重新开始需显式使用 `python -m tools.research_job resume --run ID --from-start`。独立重复实验请更改 `name` 或种子。
+
+**产物**　SSH 任务保存在节点私有目录 `~/.local/share/research-jobs`。`runs/<编号>/` 保存代码、计划、状态、检查点索引与 `attempt-*/run.log`，`sha256/` 保存按内容去重的文件。节点本机模式可用仓库外的私有目录 `RESEARCH_STORE`（0700）。换机取回到全新的 `~/.local/share/research-results/<编号>`。把编号、完成时的 `receipt_sha256` 和指标记入实验评审。可用 `python -m tools.research_job fetch --run ID --receipt-sha256 HASH --checkpoint --dest /new/path` 同时取回最后一个检查点，按文件大小预留登录时间。节点磁盘损坏仍可能丢失原件，长期归档使用下文的独立存储。
+
+### 核验已提交的产物
+
+小型结果和图表随 Git 走。提交后，用项目的 Python 记录本次选中的配置、输入清单和结果，换机后用同一份记录复核。示例路径要换成实际文件。工具只读这些文件，自动记录归档提交、模板版本、已提交的 `uv.lock` 以及各文件的字节数和 SHA-256。
+
+```sh
+python3 tools/research_snapshot.py record trial-01.json --config configs/trial.yaml \
+  --input datasets/manifests/split.json --output experiments/trial/result.json
+python3 tools/research_snapshot.py verify trial-01.json --checkout
+python3 tools/research_snapshot.py restore trial-01.json ../trial-01-recovered
+```
+
+保留清单，交接时将其随结果一起评审，存放在对应实验目录。后续版本会变化，去掉 `--checkout` 只核对清单指定的 Git 提交。`restore` 只写入全新的目录。缺少历史时先取回对应提交。归档提交记录文件当时的版本，实验运行时的代码和数据版本还要由实验程序记录。Git LFS 指针不能证明权重原件可用。
+
 ### 保存实验
 
 在平台配置 `RESEARCH_STORE`，所有接手人使用同一项目专属位置。可选仓库外已挂载的持久目录绝对路径，或 `s3://bucket/project`。后者需要 [AWS CLI](https://docs.aws.amazon.com/cli/latest/reference/s3/cp.html) 和运行阶段的对象存储访问权限。使用 [Cloudflare R2](https://developers.cloudflare.com/r2/examples/aws/aws-cli/) 时配置 S3 端点和区域 `auto`。优先由平台按需签发短期凭据，恢复只需读取。安装和 CI 使用合成数据，无需真实凭据。
 
-先提交实际运行的代码、配置和锁文件。工作区干净后，对已写完的文件执行以下命令。各文件参数可重复，至少提供一个文件。这里假设实验已产生示例中的文件。
+原始输入、检查点和未跟踪的结果保存在外部。先提交实际运行的代码、配置和锁文件。工作区干净后，对已写完的文件执行以下命令。各文件参数可重复，至少提供一个文件。这里假设实验已产生示例中的文件。
 
 ```sh
 .venv/bin/python -m tools.artifacts save trial-01 --config configs/trial.yaml \
@@ -76,7 +109,7 @@ git status --porcelain
 
 - 新增目录要逐层登记到 `tools/lint/allowed-directories.txt`。新增 Markdown 路径经明确批准后写入 `git rev-parse --git-path info/approved-markdown-paths` 返回的文件，GitLab 合并请求使用 `APPROVED_MARKDOWN_PATHS_FILE`。
 - [检查工具](../tools/lint/) 会核对模块依赖、代码注释、笔记层级、链接、文献顺序、图表源文件和图谱。源码仅保留首行 shebang 和合法的 PEP 723 脚本元数据注释。按报错中的路径和行号修复，再运行检查。
-- 更新模板前先让工作区保持干净。保留 `.copier-answers.yml`，运行 `uvx copier update --defaults`，检查合并差异后重新执行 `make check`。
+- 保留 `.copier-answers.yml`。在模板仓库用 `bin/research-update update <项目目录>` 预览，核对版本，在干净的评审分支加 `--apply`，检查差异并运行 `make check` 后提交 PR。
 
 ## 开源导出
 
@@ -128,6 +161,18 @@ Set up Bash, Git, Make and network access for installation. In [Codex Cloud](htt
 3. Commit the code, configuration and `uv.lock`. From a clean tree, [save explicit, closed files](#保存实验). Repeat flags for multiple files. The tool reads back each object and records paths, hashes and the Git revision in `experiments/manifests/<run>.json`. Set `run` to that ID and push the handoff and manifest together. Unsaved scratch files are disposable. Private handoff, manifests and agent settings stay out of public exports.
 4. Clone the remote branch on a fresh machine. Run `bash scripts/setup.sh`, `make status` and, for a saved run, `make resume`. Check for a clean Git tree. Recovery validates configuration, lock and object hashes before writing missing files. Conflicts stop recovery. Allow temporary disk space and hard links. Use `.venv/bin/python -m tools.artifacts verify RUN` to check storage or `restore RUN` for another ID.
 5. Confirm the code revision, then run the project's own checkpoint loader or recomputation command. Record the actual result, expected tolerance and run ID in the PR. Setup includes `make check`. Its synthetic recovery tests also run separately with `make recovery-check` without private data or credentials.
+
+Use [Git snapshots](#核验已提交的产物) for selected tracked files. Run `python3 tools/research_snapshot.py verify trial-01.json` to check the recorded revision. Add `--checkout` to compare working files. Restore to a new directory only. The archive commit identifies the files and does not establish which code originally produced the result. Keep raw data and checkpoints in external storage.
+
+### Long jobs
+
+Commit the code, edit [one YAML](../configs/research-job.yaml) and run `make job-plan`. The CPU example returns 2865409024 with `make job-submit JOB_TARGET=local`. Use `JOB_TARGET=systemd` on a Linux node with a lingering user manager and Python 3.10+. CUDA also requires an idle NVIDIA GPU and nvcc. Only submit reviewed code.
+
+SSH mode requires a compatible approval gateway on private TCP 22 through the managed cloud proxy. Set `SPARK_SERVICE_HOST`, `SPARK_SSH_USER` and an independently verified Ed25519 `SPARK_SSH_HOSTKEY` in the private environment. `make job-probe` checks the pin without requesting login. `make job-submit` requests a short login and starts a detached user service. `JOB_MINUTES` limits the SSH session. Each remote operation needs its own approval. The job continues after disconnect.
+
+On a new client use `make job-status RUN=ID`. Keep running jobs alone. Use `job-cancel` to stop a service and `job-resume` to recover interrupted work from its frozen sources and latest checkpoint. Reuse the full ID. Duplicate submission returns existing state. The CLI requires explicit `resume --run ID --from-start` if there is no checkpoint. Follow the [entry example](../tools/research_job/example.py) to implement checkpoint writing and loading in your own code.
+
+Store inputs on the node with `python -m tools.research_job stage FILE` and pin their hashes under `inputs`. The transfer includes only the YAML and declared sources with the worker. Record dataset and model revisions under `versions`. Preinstall dependencies under `~/.local/share/research-envs/NAME` or use the system Python. Keep secrets out of files. Logs, versions and content-addressed objects stay under `~/.local/share/research-jobs`. Retain the ID and completion receipt digest in the experiment review. `make job-fetch RUN=ID` downloads to a new directory under `~/.local/share/research-results`. `make job-verify RUN=ID` checks it offline. Use `python -m tools.research_job fetch --help` for an expected digest, checkpoint download and destination. Back up irreplaceable files separately.
 
 ## Research layout
 
