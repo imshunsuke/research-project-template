@@ -25,6 +25,8 @@ make check
 - `--force` 会覆盖同名模板文件。若脚本跳过首个提交，请用 `git status` 核对文件，按[提交前检查](../template/docs/README.md#提交前检查)登记获批的 Markdown 路径，再逐项暂存并提交。
 - `--no-git-init` 跳过建仓和初始提交。检查依赖 Git，运行检查前需先建仓。
 
+首次在新路径或空目录（允许已有 `.git`）创建项目时，脚本先在临时目录生成文件和 `uv.lock`。如果 Copier 或 `uv lock` 失败，修正报错后直接重试，无需 `--force`。已有项目的补文件和覆盖操作仍在原目录进行。
+
 ## 固定模板版本
 
 团队要用同一版模板创建多个项目时，在干净的模板仓库根目录取得当前提交的完整 Git 哈希，并用 `--vcs-ref` 指定它。
@@ -98,6 +100,8 @@ The [initializer](../bin/research-init) sets up Git and hooks. It stages files a
 - With `--no-git-init`, initialize Git before running checks.
 
 New projects include `benchmarks/` and `examples/`. The optional `models/` directory is already on the allowlist. Create it only when sharing or publishing model metadata, as described in the [project guide](../template/docs/README.md#research-layout).
+
+For a new path or an empty directory (apart from `.git`), the initializer prepares the project and `uv.lock` in a temporary directory. If Copier or `uv lock` fails, fix the error and retry without `--force`. Existing projects are still updated in place.
 
 ### Pin a template revision
 

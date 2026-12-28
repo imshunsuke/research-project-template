@@ -232,6 +232,31 @@ def parse_args(argv):
     return parser.parse_args(argv)
 
 
+def create_project_files(template_root, dest, data, args):
+    """Render and lock the project on the destination filesystem before installing any files."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    present = dest.exists()
+    original = {dest / ".git"} if (dest / ".git").exists() else set()
+    with tempfile.TemporaryDirectory(dir=dest if present else dest.parent) as temp:
+        generated = Path(temp) / dest.name
+        copier_copy(template_root, generated, data, args.force, args.interactive, args.vcs_ref)
+        lock = generated / "uv.lock"
+        if not lock.is_file():
+            result = subprocess.run(["uv", "lock"], cwd=generated)
+            if result.returncode or not lock.is_file():
+                sys.exit("Error: uv lock failed. Fix the error and retry initialization without --force.")
+
+        if not present:
+            generated.rename(dest)
+            return
+
+        # Preserve the directory itself (it may be the current working directory) and its Git metadata.
+        if set(dest.iterdir()) != original | {Path(temp)}:
+            sys.exit(f"Error: destination {dest} changed during initialization. Review it before retrying.")
+        for path in generated.iterdir():
+            path.rename(dest / path.name)
+
+
 def main(argv=None):
     args = parse_args(argv)
     template_root = Path(__file__).resolve().parent.parent
@@ -254,17 +279,15 @@ def main(argv=None):
             f"Error: destination {dest} overlaps with template repository {template_root}.\n"
             "Choose a separate target directory outside the template repository."
         )
-    dest.mkdir(parents=True, exist_ok=True)
-    if not dest.is_dir():
+    if dest.exists() and not dest.is_dir():
         sys.exit(f"Error: destination {dest} exists and is not a directory.")
 
-    existing = [path for path in dest.iterdir() if path.name != ".git"]
+    existing = dest.exists() and any(path.name != ".git" for path in dest.iterdir())
     answers = dest / ".copier-answers.yml"
     if answers.is_file() and re.search(
         r"(?m)^template_scope: [\x22\x27]?artifacts[\x22\x27]?\s*$", answers.read_text(encoding="utf-8")
     ):
         sys.exit("This project only uses artifact tracking. Use bin/research-update update instead.")
-    rerun = bool(existing) and looks_initialized(dest) and not args.force
     if existing and not looks_initialized(dest) and not args.force:
         sys.exit(
             f"Error: destination directory {dest} is not empty.\n"
@@ -313,7 +336,9 @@ def main(argv=None):
             )
         data["python_min_version"] = args.python_version
 
-    if rerun:
+    if not existing:
+        create_project_files(template_root, dest, data, args)
+    elif not args.force:
         with tempfile.TemporaryDirectory() as temp:
             generated = Path(temp) / "generated"
             copier_copy(template_root, generated, data, False, args.interactive, args.vcs_ref)
@@ -325,9 +350,6 @@ def main(argv=None):
                 print(f"  {item}")
     else:
         copier_copy(template_root, dest, data, args.force, args.interactive, args.vcs_ref)
-
-    if not existing and not (dest / "uv.lock").exists():
-        subprocess.run(["uv", "lock"], cwd=dest, check=True)
 
     write_obsidian_local(dest, force=args.force)
     for rel_path in (".githooks/pre-commit", "scripts/setup.sh", "scripts/check.sh"):

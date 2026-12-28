@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -163,6 +164,55 @@ class TemplateInitTests(unittest.TestCase):
             (models / "baseline.yaml").write_text("revision: v1\n", encoding="utf-8")
             check = run(["python3", "tools/lint/check_directories.py"], cwd=dest)
             self.assertEqual(check.returncode, 0, msg=check.stdout + check.stderr)
+
+    def test_partial_copier_output_is_discarded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            dest = root / "partial"
+            copier = root / "uvx"
+            copier.write_text(
+                '#!/bin/sh\nset -e\nfor target do :; done\nmkdir -p "$target"\n'
+                'touch "$target/.copier-answers.yml"\nexit 42\n',
+                encoding="utf-8",
+            )
+            copier.chmod(0o755)
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"])
+            result = run([str(INIT), str(dest)], cwd=ROOT, env=env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("copier copy failed with exit code 42", result.stderr)
+            self.assertEqual(list(root.iterdir()), [copier])
+
+    def test_failed_lock_leaves_fresh_destination_ready_for_retry(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            uv = root / "uv"
+            uv.write_text("#!/bin/sh\necho 'simulated lock failure' >&2\nexit 42\n", encoding="utf-8")
+            uv.chmod(0o755)
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"])
+            for kind in ("new", "empty", "repo"):
+                with self.subTest(kind=kind):
+                    dest = root / kind
+                    if kind == "empty":
+                        dest.mkdir()
+                    elif kind == "repo":
+                        subprocess.run(["git", "init", "-q", str(dest)], check=True)
+                        subprocess.run(["git", "config", "test.keep", "yes"], cwd=dest, check=True)
+                    failed = run([str(INIT), str(dest), "--name", "First Attempt"], cwd=ROOT, env=env)
+                    self.assertNotEqual(failed.returncode, 0)
+                    self.assertIn("simulated lock failure", failed.stderr)
+                    if kind == "new":
+                        self.assertFalse(dest.exists())
+                    else:
+                        self.assertEqual(list(dest.iterdir()), [dest / ".git"] if kind == "repo" else [])
+
+                    retry = run([str(INIT), str(dest), "--name", "Retry Project"], cwd=ROOT)
+                    self.assertEqual(retry.returncode, 0, retry.stdout + retry.stderr)
+                    self.assertTrue((dest / "src/retry_project/config.py").is_file())
+                    self.assertFalse((dest / "src/first_attempt").exists())
+                    self.assertEqual(run(["git", "show", "HEAD:uv.lock"], cwd=dest).returncode, 0)
+                    self.assertEqual(run(["git", "status", "--porcelain"], cwd=dest).stdout, "")
+                    if kind == "repo":
+                        self.assertEqual(run(["git", "config", "test.keep"], cwd=dest).stdout.strip(), "yes")
 
     def test_init_rerun_does_not_overwrite_existing_files(self):
         with tempfile.TemporaryDirectory() as temp:
