@@ -107,7 +107,7 @@ def merge_missing(source, dest):
     return created
 
 
-def initialize_git_repo(dest):
+def initialize_git_repo(dest, *, was_empty):
     if not (dest / ".git").exists():
         init = subprocess.run(["git", "init", "-b", "main"], cwd=dest, capture_output=True, text=True)
         if init.returncode != 0:
@@ -118,6 +118,10 @@ def initialize_git_repo(dest):
         make_executable(dest / rel_path)
 
     if not git_has_commits(dest):
+        if not was_empty or subprocess.check_output(["git", "ls-files", "--cached", "-z"], cwd=dest):
+            print("Skipped initial commit because the destination or Git index already contained files.")
+            print("Review git status and stage only the files you want to commit.")
+            return
         subprocess.run(["git", "add", "-A"], cwd=dest, check=True)
         cmd = ["git"]
         if not git_identity_configured(dest):
@@ -330,7 +334,7 @@ def main(argv=None):
         make_executable(dest / rel_path)
 
     if not args.no_git_init:
-        initialize_git_repo(dest)
+        initialize_git_repo(dest, was_empty=not existing)
     report_git_status(dest)
 
     print(f"Initialized research project at {dest}")

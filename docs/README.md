@@ -16,13 +16,13 @@ make check
 
 ### 初始化选项
 
-[初始化脚本](../scripts/init_project.sh)调用 [research-init](../bin/research-init)。默认创建独立 Git 仓库，配置提交钩子并生成首个提交。项目名称用于笔记标题，slug 决定发行名称，Python 包名默认将连字符换成下划线，也可用 `--package-name` 单独指定。
+[初始化脚本](../scripts/init_project.sh)调用 [research-init](../bin/research-init)。默认创建独立 Git 仓库并配置提交钩子。仅当初始化前目标目录（除 `.git` 外）和 Git 暂存区都为空且仓库没有提交时，脚本才会自动暂存文件并创建首个提交。项目名称用于笔记标题，slug 决定发行名称，Python 包名默认将连字符换成下划线，也可用 `--package-name` 单独指定。
 
 - 用 `--author`、`--description` 和 `--python-version` 指定作者、描述和 Python 版本，默认版本为 3.12。
 - 新项目包含 `benchmarks/` 和 `examples/`。`models/` 已列入白名单，默认不生成。需要共享或发布模型信息时，按[项目手册](../template/docs/README.md#研究目录)自行创建。
 - 用 `--interactive` 交互填写参数，或用 `--vcs-ref` 选择模板提交。
 - 补齐缺失文件时请沿用原来的名称、slug 和包名。升级模板请按[更新项目](#更新项目)操作。
-- `--force` 会覆盖同名模板文件。如果目标仓库还没有提交，默认的首次提交也会纳入目录中原有且未被 Git 忽略的文件。
+- `--force` 会覆盖同名模板文件。若脚本跳过首个提交，请用 `git status` 核对文件，按[提交前检查](../template/docs/README.md#提交前检查)登记获批的 Markdown 路径，再逐项暂存并提交。
 - `--no-git-init` 跳过建仓和初始提交。检查依赖 Git，运行检查前需先建仓。
 
 ## 固定模板版本
@@ -90,11 +90,11 @@ make check
 
 ### Initialization options
 
-The [initializer](../bin/research-init) sets up Git, hooks and a baseline commit. The slug supplies the distribution name and its hyphens become underscores in the default import name. Override the import name with `--package-name`.
+The [initializer](../bin/research-init) sets up Git and hooks. It stages files and creates a baseline commit only in a repository without commits when both the original directory (apart from `.git`) and the Git index are empty. The slug supplies the distribution name and its hyphens become underscores in the default import name. Override the import name with `--package-name`.
 
 - Use `--author`, `--description` and `--python-version` (default 3.12), or `--interactive`. Select a revision with `--vcs-ref`.
 - To fill in missing files, reuse the original name, slug and package name. For template upgrades, follow [Update a project](#update-a-project).
-- `--force` overwrites matching template files. If the destination has no commits, the default initial commit also includes pre-existing files that Git does not ignore.
+- `--force` overwrites matching template files. If the initial commit is skipped, review `git status`, [register approved Markdown paths](../template/docs/README.md#checks), then stage and commit only the files you intend to track.
 - With `--no-git-init`, initialize Git before running checks.
 
 New projects include `benchmarks/` and `examples/`. The optional `models/` directory is already on the allowlist. Create it only when sharing or publishing model metadata, as described in the [project guide](../template/docs/README.md#research-layout).
