@@ -2,9 +2,11 @@
 
 [English](#english) · [生成项目的完整指南](../template/docs/README.md) · [返回首页](../README.md)
 
+[初始化选项](#初始化选项) · [固定模板版本](#固定模板版本) · [研究示例](../README.md#学习率对照实验) · [云端验收](#云端验收) · [开源导出](#导出开源版本) · [更新项目](#更新项目) · [维护模板](#维护模板)
+
 ## 创建项目
 
-准备 Git 和 [uv](https://docs.astral.sh/uv/)，在模板根目录执行下列命令。目标目录应放在模板仓库之外。
+首次使用请从[首页的快速开始](../README.md#快速开始)下载模板。准备 Git、Bash、Make、Python 3 和 [uv](https://docs.astral.sh/uv/)，在模板根目录执行下列命令。请选择模板仓库之外的新目录或空目录。
 
 ```sh
 ./scripts/init_project.sh ../my-project --name "My Research Project" --slug my-project
@@ -12,13 +14,27 @@ cd ../my-project
 make check
 ```
 
-[初始化脚本](../scripts/init_project.sh)调用 [research-init](../bin/research-init)。默认创建独立 Git 仓库，配置提交钩子并生成首个提交。项目名称用于笔记标题，slug 决定发行名称，Python 包名默认将连字符换成下划线。
+### 初始化选项
+
+[初始化脚本](../scripts/init_project.sh)调用 [research-init](../bin/research-init)。默认创建独立 Git 仓库，配置提交钩子并生成首个提交。项目名称用于笔记标题，slug 决定发行名称，Python 包名默认将连字符换成下划线，也可用 `--package-name` 单独指定。
 
 - 用 `--author`、`--description` 和 `--python-version` 指定作者、描述和 Python 版本，默认版本为 3.12。
 - 新项目包含 `benchmarks/` 和 `examples/`。`models/` 已列入白名单，默认不生成。需要共享或发布模型信息时，按[项目手册](../template/docs/README.md#研究目录)自行创建。
 - 用 `--interactive` 交互填写参数，或用 `--vcs-ref` 选择模板提交。
-- 对已初始化的项目再次运行，默认只补缺失文件。`--force` 会覆盖已有的同名模板文件。
+- 补齐缺失文件时请沿用原来的名称、slug 和包名。升级模板请按[更新项目](#更新项目)操作。
+- `--force` 会覆盖同名模板文件。如果目标仓库还没有提交，默认的首次提交也会纳入目录中原有且未被 Git 忽略的文件。
 - `--no-git-init` 跳过建仓和初始提交。检查依赖 Git，运行检查前需先建仓。
+
+## 固定模板版本
+
+团队要用同一版模板创建多个项目时，在干净的模板仓库根目录取得当前提交的完整 Git 哈希，并用 `--vcs-ref` 指定它。
+
+```sh
+template_rev="$(git rev-parse HEAD)"
+./scripts/init_project.sh ../pinned-study --name "Pinned Study" --vcs-ref "$template_rev"
+```
+
+把 `template_rev` 的值分享给团队。即使主分支有了新提交，其他人仍可将同一个哈希传给 `--vcs-ref`。在生成项目的 `.copier-answers.yml` 中，`_src_path` 标识模板来源，`_commit` 记录所用版本。实验记录还应单独注明运行时科研项目自身的 Git 提交。
 
 ## 云端验收
 
@@ -58,7 +74,13 @@ bin/research-update update ../my-project --apply
 
 ## English
 
-Install Git and [uv](https://docs.astral.sh/uv/). Run these commands from the template root with a destination outside this repository.
+[Back to the overview](../README.en.md) · [Generated project guide](../template/docs/README.md#english)
+
+[Initialization options](#initialization-options) · [Pin a template revision](#pin-a-template-revision) · [Research example](../README.en.md#comparing-learning-rates) · [Cloud setup](#cloud-setup) · [Public export](#public-export) · [Update a project](#update-a-project) · [Maintenance](#maintenance)
+
+### Create a project
+
+Follow the [quick start](../README.en.md#quick-start) to clone the template. Install Git, Bash, Make, Python 3 and [uv](https://docs.astral.sh/uv/). Run these commands from the template root with a new or empty destination outside this repository.
 
 ```sh
 ./scripts/init_project.sh ../my-project --name "My Research Project" --slug my-project
@@ -66,11 +88,33 @@ cd ../my-project
 make check
 ```
 
-The [initializer](../bin/research-init) sets up Git, hooks and a baseline commit. The slug supplies the distribution name and its hyphens become underscores in the default import name. Use `--author`, `--description` and `--python-version` (default 3.12), or `--interactive`. Select a revision with `--vcs-ref`. Repeating initialization fills missing files. Use `--force` only when overwriting matching files is intended. With `--no-git-init`, initialize Git before running checks.
+### Initialization options
+
+The [initializer](../bin/research-init) sets up Git, hooks and a baseline commit. The slug supplies the distribution name and its hyphens become underscores in the default import name. Override the import name with `--package-name`.
+
+- Use `--author`, `--description` and `--python-version` (default 3.12), or `--interactive`. Select a revision with `--vcs-ref`.
+- To fill in missing files, reuse the original name, slug and package name. For template upgrades, follow [Update a project](#update-a-project).
+- `--force` overwrites matching template files. If the destination has no commits, the default initial commit also includes pre-existing files that Git does not ignore.
+- With `--no-git-init`, initialize Git before running checks.
 
 New projects include `benchmarks/` and `examples/`. The optional `models/` directory is already on the allowlist. Create it only when sharing or publishing model metadata, as described in the [project guide](../template/docs/README.md#research-layout).
 
+### Pin a template revision
+
+To create several projects from the same template revision, start in a clean template checkout and pass the full Git commit hash to `--vcs-ref`.
+
+```sh
+template_rev="$(git rev-parse HEAD)"
+./scripts/init_project.sh ../pinned-study --name "Pinned Study" --vcs-ref "$template_rev"
+```
+
+Share the value of `template_rev` with your team. They can pass that same hash to `--vcs-ref` even after the main branch advances. In the generated project, `.copier-answers.yml` records the template source in `_src_path` and its revision in `_commit`. Record the research project's own Git commit separately for each experiment.
+
+### Cloud setup
+
 New projects track `uv.lock`. Before sharing, confirm the Git origin recorded in `.copier-answers.yml` and the selected revision are accessible from another machine. Replace any local template path with a shared Git URL. Follow [cloud recovery](../template/docs/README.md#cloud-recovery) on the intended platform and verify real storage access and a known result.
+
+### Public export
 
 The generated project is the internal workspace. Use `tools/release-files.txt` to publish selected files in a separate snapshot. Keep figures in `publications/figures/` and map reviewed images to the public `figures/` directory. Follow the [public export guide](../template/docs/README.md#public-export) to validate links, test the installation and export.
 
@@ -88,6 +132,6 @@ Add `--jobs` to `attach` or `update` to opt into the compute tools as well. Revi
 
 If a project still has a top-level `figures/`, move figures and their LaTeX sources together to `publications/figures/`. Update internal references and remove the empty directory. A mapping such as `publications/figures/plot.png -> figures/plot.png` preserves the public URL. Run `make check`, commit and run `make release-check`.
 
-## Maintenance
+### Maintenance
 
 Edit [Copier settings](../copier.yml) and [template files](../template/). Keep directory approvals and initialization tests in sync. The [project guide](../template/docs/README.md#english) covers everyday use. Run `make check` before a PR. The [same check as CI](../scripts/check.sh) validates syntax, runs template tests, generates a project, clones it again and verifies setup, synthetic recovery and a clean working tree.
