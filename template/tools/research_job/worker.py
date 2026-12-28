@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import datetime as dt
 import fcntl
 import hashlib
 import importlib.metadata
@@ -16,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ENGINE = "tools/research_job/worker.py"
@@ -53,7 +53,7 @@ def describe(raw):
 
 
 def timestamp():
-    return dt.datetime.now().astimezone(dt.timezone.utc).isoformat()
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
 def safe(path):

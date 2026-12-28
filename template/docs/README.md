@@ -26,15 +26,11 @@
 
 先提交代码和依赖。一次只改 [一份 YAML](../configs/research-job.yaml)。`make job-plan` 在本机列出编号和要发送的内容。先用 `make job-submit JOB_TARGET=local` 在前台算一次，示例对 1 到 2048 求平方和，预期为 2865409024。
 
-| 操作 | 命令 | 是否申请登录 |
-| --- | --- | --- |
-| 校验私网路由和主机公钥 | `make job-probe` | 否 |
-| 提交到计算节点并立即返回编号 | `make job-submit` | 是 |
-| 换机后查询 | `make job-status RUN=<完整编号>` | 是 |
-| 停止自己的任务，保留检查点 | `make job-cancel RUN=<完整编号>` | 是 |
-| 中断后读取上次检查点继续 | `make job-resume RUN=<完整编号>` | 是 |
-| 取回 YAML、结果和回执 | `make job-fetch RUN=<完整编号>` | 是 |
-| 离线核对已下载文件 | `make job-verify RUN=<完整编号>` | 否 |
+把 `ID` 换成完整运行编号。只有远程提交、查询、停止、续跑和取回需要审批。
+
+1. `make job-probe` 校验私网路由和主机公钥，`make job-submit` 提交并返回编号。
+2. 换机后用 `make job-status RUN=ID` 查询。需要暂停时用 `make job-cancel RUN=ID`，已有检查点会保留。中断后用 `make job-resume RUN=ID` 继续。
+3. `make job-fetch RUN=ID` 取回 YAML、结果和回执，`make job-verify RUN=ID` 离线核对已下载文件。
 
 **一次性接入**　SSH 模式要求已有兼容的审批网关。Codex Cloud 私有环境通过托管 TCP 代理访问节点的 22 端口。设置 `SPARK_SERVICE_HOST`、`SPARK_SSH_USER` 和在独立渠道核实的 `SPARK_SSH_HOSTKEY`（Ed25519 公钥）。在手机上核对操作、编号前缀和时长后批准。每次连接使用临时密钥，`JOB_MINUTES` 默认 2 分钟，只限制登录。审批允许以该账号启动登录结束后仍运行的代码，只提交审查过的入口。模板不配置网络、网关和设备权限。
 
