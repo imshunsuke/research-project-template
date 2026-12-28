@@ -21,6 +21,20 @@ _exclude:
     !/tests/
     /tests/**
     !/tests/test_research_snapshot.py
+    {% if research_jobs %}
+    !/configs/
+    /configs/**
+    !/configs/research-job.yaml
+    !/tools/research_job/
+    !/tools/research_job/__init__.py
+    !/tools/research_job/__main__.py
+    !/tools/research_job/client.py
+    !/tools/research_job/worker.py
+    !/tools/research_job/ssh.py
+    !/tools/research_job/example.py
+    !/tools/research_job/example.cu
+    !/tests/test_research_job.py
+    {% endif %}
     {% endif %}
 
 template_scope:
@@ -28,6 +42,12 @@ template_scope:
   choices: [project, artifacts]
   default: project
   help: Full research project or only the Git artifact snapshot tool and its tests.
+
+research_jobs:
+  when: "{{ template_scope == 'artifacts' }}"
+  type: bool
+  default: false
+  help: Also install the opt-in compute client, worker and example in an existing project.
 
 project_name:
   when: "{{ template_scope == 'project' }}"

@@ -18,6 +18,17 @@ import yaml
 TEMPLATE = Path(__file__).resolve().parents[1]
 ANSWERS = ".copier-answers.yml"
 ARTIFACTS = {ANSWERS, "tools/research_snapshot.py", "tests/test_research_snapshot.py"}
+JOBS = {
+    "configs/research-job.yaml", "tests/test_research_job.py",
+    "tools/research_job/__init__.py", "tools/research_job/__main__.py",
+    "tools/research_job/client.py", "tools/research_job/ssh.py",
+    "tools/research_job/worker.py", "tools/research_job/example.py",
+    "tools/research_job/example.cu",
+}
+
+
+def managed_files(answers):
+    return ARTIFACTS | JOBS if answers.get("research_jobs") is True else ARTIFACTS
 
 
 def git(root, *args, data=None):
@@ -74,9 +85,9 @@ def project(root, target):
         if not re.fullmatch(r"[a-zA-Z0-9_.+-]+", answers["_commit"]):
             raise ValueError("invalid template revision")
         if scope == "artifacts" and any(
-            not (root / name).is_file() or (root / name).is_symlink() for name in ARTIFACTS
+            not (root / name).is_file() or (root / name).is_symlink() for name in managed_files(answers)
         ):
-            raise ValueError("incomplete artifact tracking files")
+            raise ValueError("incomplete managed research tools")
         old = revision(answers["_commit"])
         if old == target:
             state = "current"
@@ -84,7 +95,8 @@ def project(root, target):
             state = "upgrade"
         else:
             state = "diverged"
-        print(f"{root.name}  {scope}  {old[:12]} -> {target[:12]}", end="  ")
+        profile = "artifacts+jobs" if scope == "artifacts" and answers.get("research_jobs") else scope
+        print(f"{root.name}  {profile}  {old[:12]} -> {target[:12]}", end="  ")
     else:
         print(f"{root.name}  no Copier record", end="  ")
     print(f"{state}  project {head[:12]}  {'dirty' if dirty else 'clean'}")
@@ -112,20 +124,24 @@ def copier(directory, target, *args, source=None):
     )
 
 
-def prepare(work, target, answers):
+def prepare(work, target, answers, jobs):
+    options = ["--data", "research_jobs=true"] if jobs else []
+    if jobs and not (answers or {}).get("research_jobs"):
+        if any((work / name).exists() or (work / name).is_symlink() for name in JOBS):
+            raise ValueError("job installation would replace an existing file")
     if answers is None:
         source = text(TEMPLATE, "config", "--get", "remote.origin.url")
         host, path = repository(source)
         if any((work / name).exists() or (work / name).is_symlink() for name in ARTIFACTS):
             raise ValueError("artifact tracking would replace an existing file")
-        copier(work, target, "copy", "--data", "template_scope=artifacts", str(TEMPLATE), ".")
+        copier(work, target, "copy", "--data", "template_scope=artifacts", *options, str(TEMPLATE), ".")
         metadata = yaml.safe_load((work / ANSWERS).read_bytes())
         metadata["_src_path"] = f"https://{host}/{path}.git"
         (work / ANSWERS).write_text(yaml.safe_dump(metadata), encoding="utf-8")
         scope = "artifacts"
     else:
         scope = answers.get("template_scope", "project")
-        copier(work, target, "update", source=answers["_src_path"])
+        copier(work, target, "update", *options, source=answers["_src_path"])
     unresolved = text(work, "diff", "--name-only", "--diff-filter=U")
     if unresolved:
         raise ValueError(f"Copier conflicts in the preview, original untouched:\n{unresolved}")
@@ -135,10 +151,15 @@ def prepare(work, target, answers):
     git(work, "add", "--all")
     names = set(git(work, "diff", "--cached", "--name-only", "--no-renames", "-z").decode().split("\0")[:-1])
     if scope == "artifacts":
-        if not names <= ARTIFACTS or not all((work / p).is_file() for p in ARTIFACTS):
+        if after.get("research_jobs", False) != jobs:
+            raise ValueError("Copier returned an unexpected job profile")
+        managed = managed_files(after)
+        if not names <= managed or not all((work / p).is_file() and not (work / p).is_symlink() for p in managed):
             raise ValueError("artifact-only upgrade would change an unexpected path")
-        if not answers and names != ARTIFACTS:
+        if not answers and names != managed:
             raise ValueError("required artifact tracking file is ignored")
+        if jobs and not (answers or {}).get("research_jobs") and not JOBS <= names:
+            raise ValueError("a required job file is ignored")
     git(work, "diff", "--cached", "--check")
     print(text(work, "diff", "--cached", "--stat"))
     return git(work, "diff", "--cached", "--binary", "--full-index", "--no-ext-diff", "--no-textconv")
@@ -151,21 +172,23 @@ def upgrade(args, target):
         raise ValueError("already attached, use update")
     if args.action == "update" and not answers:
         raise ValueError("no Copier answers, use attach for artifact tracking only")
-    if state == "current":
+    custom = answers is None or answers.get("template_scope") == "artifacts"
+    jobs = custom and (args.jobs or (answers or {}).get("research_jobs", False))
+    if state == "current" and not (jobs and not answers.get("research_jobs")):
         return
     if state == "diverged":
         raise ValueError("refusing a downgrade or unrelated history")
     if dirty:
         raise ValueError("choose a clean, committed checkout")
     branch = review_branch(root) if args.apply else None
-    for name in ("tools", "tests"):
+    for name in ("tools", "tests", "configs"):
         if (root / name).is_symlink():
             raise ValueError(f"refusing linked directory: {name}")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "preview"
         git(root, "clone", "--shared", "--no-checkout", "--quiet", "--", str(root), str(work))
         git(work, "checkout", "--quiet", "--detach", head)
-        patch = prepare(work, target, answers)
+        patch = prepare(work, target, answers, jobs)
     if args.apply and review_branch(root) != branch:
         raise ValueError("review branch changed during preview")
     if text(root, "rev-parse", "HEAD") != head or dirty_tree(root):
@@ -186,6 +209,7 @@ def main():
     for verb in ("attach", "update"):
         sub = actions.add_parser(verb)
         sub.add_argument("project", type=Path)
+        sub.add_argument("--jobs", action="store_true", help="add the job runner to an artifact-only project")
         sub.add_argument("--apply", action="store_true", help="apply the preview to a clean review branch")
     args = parser.parse_args()
     target = revision("HEAD")
