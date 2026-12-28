@@ -1,9 +1,22 @@
+from pathlib import Path
+import tempfile
 import unittest
 
 from {{ package_name }}.config import load_config
 
 
 class PublicPackageTests(unittest.TestCase):
+    def test_loads_yaml_from_an_explicit_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            (directory / "trial.yaml").write_text("seed: 42\n", encoding="utf-8")
+            self.assertEqual(load_config("trial", config_dir=temp), {"seed": 42})
+            with self.assertRaises(FileNotFoundError) as error:
+                load_config("missing", config_dir=directory)
+            self.assertIn(str(directory / "missing.yaml"), str(error.exception))
+            with self.assertRaisesRegex(ValueError, "invalid config name"):
+                load_config("../outside", config_dir=directory)
+
     def test_configuration_names_cannot_escape_the_config_directory(self):
         with self.assertRaisesRegex(ValueError, "invalid config name"):
             load_config("../outside")

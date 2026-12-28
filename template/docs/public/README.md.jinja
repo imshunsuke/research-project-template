@@ -13,4 +13,10 @@ python -m pip install .
 python -I -m unittest discover -s tests
 ```
 
-测试从已安装的包导入配置模块，检查配置名称的校验逻辑。
+测试会调用已安装的包读取临时 YAML 文件，并检查文件名无效和文件缺失时的报错。
+
+## 读取实验配置
+
+从 `{{ package_name }}.config` 导入 `load_config`。普通安装后，`load_config("train")` 读取当前工作目录下的 `configs/train.yaml`。在其他目录运行时，可用 `load_config("train", config_dir="/workspace/configs")` 指定配置目录。
+
+安装包不包含实验配置。运行前请确认所需的 YAML 文件已随项目提供或另行准备。
