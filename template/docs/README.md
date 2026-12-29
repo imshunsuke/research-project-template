@@ -88,7 +88,26 @@ git status --porcelain
 
 在研究主页写下想回答的问题，在实验索引里为每条主张设计检验。贡献可以待定、组合或转向。以下五类按论文要证明的内容组织，调研、复现、探索和正式实验则按工作阶段[归档](#研究目录)。不用为每类贡献建目录。
 
+### 配置贡献验收
+
+在根目录 `research.yaml` 中组合 `benchmark`、`method`、`model`、`system`、`empirical`。方向未定时保留 `contributions: []`。以下示例只填了一个证据项。
+
+```yaml
+contributions: [benchmark, empirical]
+training: false
+evidence:
+  leakage:
+    path: experiments/split-audit.json
+    finding: 按来源分组后，训练集与测试集没有重复样本。
+```
+
+1. 运行 `make research-plan` 查看合并去重后的证据清单。每项填写一句实际发现（包括负结果）和一个相对仓库根目录的文件路径。用 Git 跟踪非空报告或外部产物清单，不要提交原始数据和权重。
+2. 运行 `make research-check` 单独验收。选择贡献后，缺项会阻止 `make check`、初始化检查和 CI 通过。转向后可以保留旧证据，只验收当前要求。检查只验证记录与文件，实验设计、结论和证据质量仍需人工复核。
+3. 实际训练时设 `training: true`，追加训练数据、配方与计算成本。模型论文始终需要这些来源记录，复用已有训练结果也可提供清单。无需创建 `models/`。此配置不会启动实验。
+
 ### Benchmark Paper（评测基准）
+
+验收项为 `annotation_quality`, `data_split`, `leakage`, `baselines`。
 
 新任务、数据或协议能测出什么差异？
 
@@ -97,12 +116,16 @@ git status --porcelain
 
 ### Method Paper（方法）
 
+验收项为 `baselines`, `matched_budget`, `ablations`, `applicability`。
+
 哪个改动带来提升？什么条件下有效？
 
 - 关键证据包括同数据同预算的公平对照、组件消融、失效条件。
 - 交付方法实现、对照配置、消融表。
 
 ### Model Paper（模型）
+
+验收项为 `training_data`, `recipe`, `compute_cost`, `capabilities`, `model_revision`。
 
 在多少算力下，训练带来了哪些能力？
 
@@ -111,12 +134,16 @@ git status --porcelain
 
 ### System Paper（系统）
 
+验收项为 `end_to_end`, `reliability`, `latency`, `cost_per_task`。
+
 在真实负载下能否可靠完成任务？
 
 - 关键证据包括端到端成功率、故障恢复、尾延迟、单次成本。
 - 交付运行入口、负载脚本、可靠性与性能报告。
 
 ### Empirical Study（实证研究）
+
+验收项为 `question`, `controls`, `robustness`, `failure_cases`, `limitations`。
 
 观察到的规律或能力局限在何时成立？
 
@@ -219,7 +246,26 @@ Store inputs on the node with `python -m tools.research_job stage FILE` and pin 
 
 Write the question in the research index and plan a test for each claim in the experiment index. Leave the contribution open, combine several or change direction. These categories describe what you hope to establish. [File work by stage](#research-layout) across literature review, reproduction, exploration and formal experiments. No extra directories are required.
 
+### Configure research checks
+
+Combine `benchmark`, `method`, `model`, `system` and `empirical` in the root `research.yaml`. Keep `contributions: []` while undecided. This partial example records one finding.
+
+```yaml
+contributions: [benchmark, empirical]
+training: false
+evidence:
+  leakage:
+    path: experiments/split-audit.json
+    finding: No duplicate samples across train and test after grouping by source.
+```
+
+1. Run `make research-plan` to list the combined criteria once each. For each criterion record a finding, including negative results, and a repository-relative path to a nonempty Git-tracked report or artifact manifest. Keep raw data and weights outside Git.
+2. Run `make research-check` for evidence alone. Missing evidence blocks `make check`, setup and CI once selected. Keep earlier evidence when changing direction. Only active criteria are checked. Review study design, evidence quality and conclusions manually.
+3. Set `training: true` to add training data, recipe and compute cost. Model papers always require this provenance, even when citing prior training runs. No `models/` directory is needed. These checks never start experiments.
+
 ### Benchmark Paper
+
+Evidence keys are `annotation_quality`, `data_split`, `leakage`, `baselines`.
 
 What distinction does the new task, dataset or protocol reveal?
 
@@ -228,12 +274,16 @@ What distinction does the new task, dataset or protocol reveal?
 
 ### Method Paper
 
+Evidence keys are `baselines`, `matched_budget`, `ablations`, `applicability`.
+
 Which change helps and under what conditions?
 
 - Evidence includes comparisons on matched data and budgets, ablations and failure conditions.
 - Deliver an implementation, control configurations and ablation table.
 
 ### Model Paper
+
+Evidence keys are `training_data`, `recipe`, `compute_cost`, `capabilities`, `model_revision`.
 
 Which capabilities did training yield at what compute cost?
 
@@ -242,12 +292,16 @@ Which capabilities did training yield at what compute cost?
 
 ### System Paper
 
+Evidence keys are `end_to_end`, `reliability`, `latency`, `cost_per_task`.
+
 Can the system reliably complete tasks under realistic load?
 
 - Evidence includes end-to-end success, recovery from faults, tail latency and cost per task.
 - Deliver a runnable entry point, workload script and reliability and performance report.
 
 ### Empirical Study
+
+Evidence keys are `question`, `controls`, `robustness`, `failure_cases`, `limitations`.
 
 When does an observed pattern or limitation hold?
 

@@ -134,6 +134,25 @@ class TemplateInitTests(unittest.TestCase):
             self.assertIn("[English](README.en.md)", (dest / "README.md").read_text(encoding="utf-8"))
             self.assertIn("[中文](README.md)", (dest / "README.en.md").read_text(encoding="utf-8"))
 
+    def test_research_acceptance_in_generated_project(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "paper"
+            result = run([str(INIT), str(dest)], cwd=ROOT)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            config = dest / "research.yaml"
+            self.assertIn("contributions: []", config.read_text(encoding="utf-8"))
+            config.write_text("contributions: [benchmark, empirical]\n", encoding="utf-8")
+            plan = run(["make", "research-plan"], cwd=dest)
+            self.assertEqual(plan.returncode, 0, plan.stderr)
+            self.assertIn("evidence.leakage", plan.stdout)
+            self.assertIn("evidence.robustness", plan.stdout)
+            self.assertNotIn("evidence.recipe", plan.stdout)
+            for target in ("research-check", "check"):
+                result = run(["make", target], cwd=dest)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("unmet criteria", result.stderr)
+            self.assertIn("tools.lint.check_research", (dest / ".gitlab-ci.yml").read_text(encoding="utf-8"))
+
     def test_force_in_nonempty_directory_leaves_existing_files_untracked(self):
         with tempfile.TemporaryDirectory() as temp:
             dest = Path(temp) / "existing"

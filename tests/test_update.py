@@ -139,9 +139,12 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(git(self.project, "status", "--porcelain"), "")
 
     def test_project_upgrade_keeps_custom_files_and_detects_conflicts_before_apply(self):
+        config = self.source / "template/research.yaml"
+        config.unlink()
+        previous = commit(self.source)
         project = self.project.parent / "full"
         subprocess.run(
-            ["uvx", "copier@9.19.2", "copy", "--quiet", "--defaults", "--vcs-ref", self.original,
+            ["uvx", "copier@9.19.2", "copy", "--quiet", "--defaults", "--vcs-ref", previous,
              "--data", "project_name=Example", self.source, project], check=True,
         )
         self.project = project
@@ -151,11 +154,14 @@ class UpdateTests(unittest.TestCase):
         readme = project / "README.md"
         readme.write_text("my customized README\n")
         commit(project)
+        self.assertFalse((project / "research.yaml").exists())
+        shutil.copyfile(ROOT / "template/research.yaml", config)
         new_file = self.source / "template/tools/new.txt"
         new_file.write_text("template change\n")
         latest = commit(self.source)
         self.update("update", "--apply")
         self.assertIn(latest, answers.read_text())
+        self.assertEqual((project / "research.yaml").read_bytes(), config.read_bytes())
         self.assertEqual((project / "tools/new.txt").read_text(), "template change\n")
         self.assertEqual(readme.read_text(), "my customized README\n")
         (project / "tools/new.txt").write_text("project edit\n")

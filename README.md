@@ -10,6 +10,8 @@
 
 [论文贡献与证据](template/docs/README.md#论文贡献与证据) 列出了评测基准、方法、模型、系统与实证研究各自要回答的问题和交付清单。可以先记录观察，再决定论文的贡献。
 
+在生成项目的 [research.yaml](template/docs/README.md#配置贡献验收) 里组合贡献类型，用 `make research-plan` 查看证据清单，`make check` 自动验收。
+
 ```mermaid
 flowchart LR
     A["文献与假设"] --> B["数据与评测方案"]
