@@ -10,6 +10,7 @@ repository-lint:
     - uv sync --locked
     - . .venv/bin/activate
     - python3 tools/lint/check_markdown_approval.py --merge-request
+    - python3 -m tools.lint.check_research
     - python3 tools/lint/check_directories.py
     - python3 tools/lint/check_architecture.py
     - python3 tools/lint/check_links.py

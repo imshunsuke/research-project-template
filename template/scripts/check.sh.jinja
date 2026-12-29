@@ -39,6 +39,7 @@ require_git() {
 run_lint() {
     require_git
     run_python tools/lint/check_markdown_approval.py || die "Markdown approval check failed" "register new Markdown paths in .git/info/approved-markdown-paths after explicit approval, then re-run make lint"
+    run_python -m tools.lint.check_research
     run_python tools/lint/check_directories.py || die "directory boundary check failed" "register the directory in tools/lint/allowed-directories.txt or remove it, then re-run make lint"
     run_python tools/lint/check_architecture.py || die "architecture check failed" "keep Python modules in the documented layers and re-run make lint"
     run_python tools/lint/check_links.py || die "Markdown, image, or attachment link check failed" "fix the reported path and re-run python3 tools/lint/check_links.py"
@@ -66,6 +67,12 @@ run_tests() {
 }
 
 case "${mode}" in
+    --research-plan)
+        run_python -m tools.lint.check_research --plan
+        ;;
+    --research-check)
+        run_python -m tools.lint.check_research
+        ;;
     --lint|lint)
         run_lint
         ;;
@@ -73,7 +80,7 @@ case "${mode}" in
         run_tests
         ;;
     --help|-h)
-        printf 'Usage: scripts/check.sh [--lint|--test]\n'
+        printf 'Usage: scripts/check.sh [--lint|--test|--research-plan|--research-check]\n'
         ;;
     all|"")
         run_lint

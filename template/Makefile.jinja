@@ -36,6 +36,10 @@ job-status job-resume job-cancel job-fetch:
 job-verify:
 	@$(JOB_CLI) verify --run "$$RUN"
 
+.PHONY: research-plan research-check
+research-plan research-check:
+	bash scripts/check.sh --$@
+
 lint:
 	bash scripts/check.sh --lint
 
