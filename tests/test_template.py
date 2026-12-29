@@ -107,6 +107,21 @@ class TemplateInitTests(unittest.TestCase):
             for readme in ("README.md", "README.en.md", "AGENTS.md"):
                 self.assertIn("docs/README.md", (dest / readme).read_text(encoding="utf-8"))
             guide = (dest / "docs/README.md").read_text(encoding="utf-8")
+            for heading, readme in (
+                ("论文贡献与证据", "README.md"),
+                ("Paper contributions and evidence", "README.en.md"),
+            ):
+                section = guide.split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
+                for kind in ("Benchmark Paper", "Method Paper", "Model Paper", "System Paper", "Empirical Study"):
+                    self.assertEqual(section.count(f"### {kind}"), 1)
+                    prompts = section.split(f"### {kind}", 1)[1].split("### ", 1)[0]
+                    self.assertIn("？" if readme == "README.md" else "?", prompts)
+                    self.assertEqual(prompts.count("\n- "), 2)
+                anchor = heading.lower().replace(" ", "-")
+                self.assertIn(f"docs/README.md#{anchor}", (dest / readme).read_text(encoding="utf-8"))
+                for note in ("1 Empty Research Project.md", "experiments/1.2 Experiments.md"):
+                    self.assertIn(heading, (dest / note).read_text(encoding="utf-8"))
+
             for directory in ("benchmarks", "examples", "publications/figures"):
                 self.assertIn(f"](../{directory}/)", guide)
             self.assertFalse((dest / "figures").exists())
