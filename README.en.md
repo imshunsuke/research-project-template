@@ -8,6 +8,8 @@ Use [Copier](https://copier.readthedocs.io/) to create a Python research reposit
 
 Could a collaborator reproduce a curve in your paper six months later? Keep the data split, evaluation method and run commands together, and link your paper notes to the experiment that produced the curve.
 
+[Paper contributions and evidence](template/docs/README.md#paper-contributions-and-evidence) maps benchmark, method, model, system and empirical papers to questions and deliverables. You can start with an observation and decide what to claim later.
+
 ```mermaid
 flowchart LR
     A["Literature and hypothesis"] --> B["Data and evaluation"]

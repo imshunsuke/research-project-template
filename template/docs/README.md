@@ -84,6 +84,20 @@ git status --porcelain
 - 最后一条命令应无输出。对照清单核实代码版本，按交接记录运行项目自己的复算或续跑命令，核对预期指标和容差，在 PR 记录提交、运行编号和实测值。工具只恢复文件，实验程序需要自行支持读取检查点。
 - 公开导出排除交接记录、运行清单和云端配置。分享结果时另行审核文件名、数据许可和访问权限。
 
+## 论文贡献与证据
+
+在研究主页写下想回答的问题，在实验索引里为每条主张设计检验。贡献可以待定、组合或转向。下表按论文要证明的内容组织，调研、复现、探索和正式实验则按工作阶段[归档](#研究目录)。不用为每类贡献建目录。
+
+| 贡献 | 研究问题 | 关键证据 | 交付清单 |
+| --- | --- | --- | --- |
+| Benchmark Paper（评测基准） | 新任务、数据或协议能测出什么差异？ | 标注一致性、划分依据、泄漏排查、可复跑的基线 | 标注指南、划分清单、评分脚本、基线结果 |
+| Method Paper（方法） | 哪个改动带来提升？什么条件下有效？ | 同数据同预算的公平对照、组件消融、失效条件 | 方法实现、对照配置、消融表 |
+| Model Paper（模型） | 在多少算力下，训练带来了哪些能力？ | 数据来源与配比、训练配方、计算成本、分能力评测 | 数据清单、训练配置、成本记录、模型卡与权重版本 |
+| System Paper（系统） | 在真实负载下能否可靠完成任务？ | 端到端成功率、故障恢复、尾延迟、单次成本 | 运行入口、负载脚本、可靠性与性能报告 |
+| Empirical Study（实证研究） | 观察到的规律或能力局限在何时成立？ | 控制混杂变量，跨划分或模型检验稳健性，分析失败案例 | 研究问题与变量表、复算脚本、反例和结论边界 |
+
+例如，固定模型版本、题目和解码参数，只交换选项顺序，比较同一道题的答案变化，再换数据集复核。即使不训练模型、不提出算法，这项实证研究也可以独立成文。若随后提出校正方法，保留原发现，另用未参与探索的样本做公平对照和消融，检验方法是否有效。
+
 ## 研究目录
 
 按当前要回答的问题找位置。下面的文件名是示例，项目可以自定格式。
@@ -173,6 +187,20 @@ SSH mode requires a compatible approval gateway on private TCP 22 through the ma
 On a new client use `make job-status RUN=ID`. Keep running jobs alone. Use `job-cancel` to stop a service and `job-resume` to recover interrupted work from its frozen sources and latest checkpoint. Reuse the full ID. Duplicate submission returns existing state. The CLI requires explicit `resume --run ID --from-start` if there is no checkpoint. Follow the [entry example](../tools/research_job/example.py) to implement checkpoint writing and loading in your own code.
 
 Store inputs on the node with `python -m tools.research_job stage FILE` and pin their hashes under `inputs`. The transfer includes only the YAML and declared sources with the worker. Record dataset and model revisions under `versions`. Preinstall dependencies under `~/.local/share/research-envs/NAME` or use the system Python. Keep secrets out of files. Logs, versions and content-addressed objects stay under `~/.local/share/research-jobs`. Retain the ID and completion receipt digest in the experiment review. `make job-fetch RUN=ID` downloads to a new directory under `~/.local/share/research-results`. `make job-verify RUN=ID` checks it offline. Use `python -m tools.research_job fetch --help` for an expected digest, checkpoint download and destination. Back up irreplaceable files separately.
+
+## Paper contributions and evidence
+
+Write the question in the research index and plan a test for each claim in the experiment index. Leave the contribution open, combine several or change direction. The rows describe what you hope to establish. [File work by stage](#research-layout) across literature review, reproduction, exploration and formal experiments. No extra directories are required.
+
+| Contribution | Research question | Key evidence | Deliverables |
+| --- | --- | --- | --- |
+| Benchmark Paper | What distinction does the new task, dataset or protocol reveal? | Annotator agreement, split rationale, leakage checks and reproducible baselines | Annotation guide, split manifest, scorer and baseline results |
+| Method Paper | Which change helps and under what conditions? | Comparisons on matched data and budgets, ablations and failure conditions | Implementation, control configurations and ablation table |
+| Model Paper | Which capabilities did training yield at what compute cost? | Data provenance and mixture, training recipe, compute use and capability evaluations | Data manifest, training configuration, cost log, model card and weight revision |
+| System Paper | Can the system reliably complete tasks under realistic load? | End-to-end success, recovery from faults, tail latency and cost per task | Runnable entry point, workload script and reliability and performance report |
+| Empirical Study | When does an observed pattern or limitation hold? | Controlled confounders, robustness across splits or models and failure cases | Research question, variable definitions, analysis script, counterexamples and limits of the claim |
+
+For example, hold the model revision, questions and decoding settings fixed. Shuffle only the answer choices, compare answers by content for each question and repeat on another dataset. This finding can stand alone without training a model or proposing an algorithm. If you later develop a correction, preserve the original finding and test the method with matched controls and ablations on previously unseen examples.
 
 ## Research layout
 
