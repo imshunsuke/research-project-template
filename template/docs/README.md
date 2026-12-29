@@ -86,15 +86,42 @@ git status --porcelain
 
 ## 论文贡献与证据
 
-在研究主页写下想回答的问题，在实验索引里为每条主张设计检验。贡献可以待定、组合或转向。下表按论文要证明的内容组织，调研、复现、探索和正式实验则按工作阶段[归档](#研究目录)。不用为每类贡献建目录。
+在研究主页写下想回答的问题，在实验索引里为每条主张设计检验。贡献可以待定、组合或转向。以下五类按论文要证明的内容组织，调研、复现、探索和正式实验则按工作阶段[归档](#研究目录)。不用为每类贡献建目录。
 
-| 贡献 | 研究问题 | 关键证据 | 交付清单 |
-| --- | --- | --- | --- |
-| Benchmark Paper（评测基准） | 新任务、数据或协议能测出什么差异？ | 标注一致性、划分依据、泄漏排查、可复跑的基线 | 标注指南、划分清单、评分脚本、基线结果 |
-| Method Paper（方法） | 哪个改动带来提升？什么条件下有效？ | 同数据同预算的公平对照、组件消融、失效条件 | 方法实现、对照配置、消融表 |
-| Model Paper（模型） | 在多少算力下，训练带来了哪些能力？ | 数据来源与配比、训练配方、计算成本、分能力评测 | 数据清单、训练配置、成本记录、模型卡与权重版本 |
-| System Paper（系统） | 在真实负载下能否可靠完成任务？ | 端到端成功率、故障恢复、尾延迟、单次成本 | 运行入口、负载脚本、可靠性与性能报告 |
-| Empirical Study（实证研究） | 观察到的规律或能力局限在何时成立？ | 控制混杂变量，跨划分或模型检验稳健性，分析失败案例 | 研究问题与变量表、复算脚本、反例和结论边界 |
+### Benchmark Paper（评测基准）
+
+新任务、数据或协议能测出什么差异？
+
+- 关键证据包括标注一致性、划分依据、泄漏排查、可复跑的基线。
+- 交付标注指南、划分清单、评分脚本、基线结果。
+
+### Method Paper（方法）
+
+哪个改动带来提升？什么条件下有效？
+
+- 关键证据包括同数据同预算的公平对照、组件消融、失效条件。
+- 交付方法实现、对照配置、消融表。
+
+### Model Paper（模型）
+
+在多少算力下，训练带来了哪些能力？
+
+- 关键证据包括数据来源与配比、训练配方、计算成本、分能力评测。
+- 交付数据清单、训练配置、成本记录、模型卡与权重版本。
+
+### System Paper（系统）
+
+在真实负载下能否可靠完成任务？
+
+- 关键证据包括端到端成功率、故障恢复、尾延迟、单次成本。
+- 交付运行入口、负载脚本、可靠性与性能报告。
+
+### Empirical Study（实证研究）
+
+观察到的规律或能力局限在何时成立？
+
+- 关键证据包括控制混杂变量，跨划分或模型检验稳健性，分析失败案例。
+- 交付研究问题与变量表、复算脚本、反例和结论边界。
 
 例如，固定模型版本、题目和解码参数，只交换选项顺序，比较同一道题的答案变化，再换数据集复核。即使不训练模型、不提出算法，这项实证研究也可以独立成文。若随后提出校正方法，保留原发现，另用未参与探索的样本做公平对照和消融，检验方法是否有效。
 
@@ -190,15 +217,42 @@ Store inputs on the node with `python -m tools.research_job stage FILE` and pin 
 
 ## Paper contributions and evidence
 
-Write the question in the research index and plan a test for each claim in the experiment index. Leave the contribution open, combine several or change direction. The rows describe what you hope to establish. [File work by stage](#research-layout) across literature review, reproduction, exploration and formal experiments. No extra directories are required.
+Write the question in the research index and plan a test for each claim in the experiment index. Leave the contribution open, combine several or change direction. These categories describe what you hope to establish. [File work by stage](#research-layout) across literature review, reproduction, exploration and formal experiments. No extra directories are required.
 
-| Contribution | Research question | Key evidence | Deliverables |
-| --- | --- | --- | --- |
-| Benchmark Paper | What distinction does the new task, dataset or protocol reveal? | Annotator agreement, split rationale, leakage checks and reproducible baselines | Annotation guide, split manifest, scorer and baseline results |
-| Method Paper | Which change helps and under what conditions? | Comparisons on matched data and budgets, ablations and failure conditions | Implementation, control configurations and ablation table |
-| Model Paper | Which capabilities did training yield at what compute cost? | Data provenance and mixture, training recipe, compute use and capability evaluations | Data manifest, training configuration, cost log, model card and weight revision |
-| System Paper | Can the system reliably complete tasks under realistic load? | End-to-end success, recovery from faults, tail latency and cost per task | Runnable entry point, workload script and reliability and performance report |
-| Empirical Study | When does an observed pattern or limitation hold? | Controlled confounders, robustness across splits or models and failure cases | Research question, variable definitions, analysis script, counterexamples and limits of the claim |
+### Benchmark Paper
+
+What distinction does the new task, dataset or protocol reveal?
+
+- Evidence includes annotator agreement, split rationale, leakage checks and reproducible baselines.
+- Deliver an annotation guide, split manifest, scorer and baseline results.
+
+### Method Paper
+
+Which change helps and under what conditions?
+
+- Evidence includes comparisons on matched data and budgets, ablations and failure conditions.
+- Deliver an implementation, control configurations and ablation table.
+
+### Model Paper
+
+Which capabilities did training yield at what compute cost?
+
+- Evidence includes data provenance and mixture, training recipe, compute use and capability evaluations.
+- Deliver a data manifest, training configuration, cost log, model card and weight revision.
+
+### System Paper
+
+Can the system reliably complete tasks under realistic load?
+
+- Evidence includes end-to-end success, recovery from faults, tail latency and cost per task.
+- Deliver a runnable entry point, workload script and reliability and performance report.
+
+### Empirical Study
+
+When does an observed pattern or limitation hold?
+
+- Evidence includes controls for confounders, robustness across splits or models and failure cases.
+- Deliver a research question, variable definitions, analysis script, counterexamples and limits of the claim.
 
 For example, hold the model revision, questions and decoding settings fixed. Shuffle only the answer choices, compare answers by content for each question and repeat on another dataset. This finding can stand alone without training a model or proposing an algorithm. If you later develop a correction, preserve the original finding and test the method with matched controls and ablations on previously unseen examples.
 
