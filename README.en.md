@@ -10,6 +10,8 @@ Could a collaborator reproduce a curve in your paper six months later? Keep the 
 
 [Paper contributions and evidence](template/docs/README.md#paper-contributions-and-evidence) maps benchmark, method, model, system and empirical papers to questions and deliverables. You can start with an observation and decide what to claim later.
 
+Combine contributions in the generated [research.yaml](template/docs/README.md#configure-research-checks), preview evidence with `make research-plan` and validate it with `make check`.
+
 ```mermaid
 flowchart LR
     A["Literature and hypothesis"] --> B["Data and evaluation"]
