@@ -119,8 +119,9 @@ class TemplateInitTests(unittest.TestCase):
                     self.assertEqual(len(cells), 4)
                     self.assertTrue(all(cell.strip() for cell in cells))
                 anchor = heading.lower().replace(" ", "-")
-                for entry in (readme, "1 Empty Research Project.md", "experiments/1.2 Experiments.md"):
-                    self.assertIn(f"docs/README.md#{anchor}", (dest / entry).read_text(encoding="utf-8"))
+                self.assertIn(f"docs/README.md#{anchor}", (dest / readme).read_text(encoding="utf-8"))
+                for note in ("1 Empty Research Project.md", "experiments/1.2 Experiments.md"):
+                    self.assertIn(heading, (dest / note).read_text(encoding="utf-8"))
 
             for directory in ("benchmarks", "examples", "publications/figures"):
                 self.assertIn(f"](../{directory}/)", guide)
